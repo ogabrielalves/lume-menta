@@ -10,7 +10,7 @@ pub use connection::{
     ConnectedSession, ConnectionParams, ConnectionSecrets, SavedConnection, SshAuthMethod,
     SshSettings,
 };
-pub use query::{Column, FilterOperator, QueryResult, TableFilter};
+pub use query::{Column, FilterOperator, QueryResult, TableFilter, TableSort};
 pub use schema::{
     ColumnInfo, Diagram, DiagramColumn, DiagramTable, IndexInfo, Relation, TableStructure,
     TriggerInfo,

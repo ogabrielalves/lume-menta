@@ -42,6 +42,7 @@ export function useTableActions(
       DEFAULT_SCHEMA,
       table,
       null,
+      null,
       EXPORT_ROW_LIMIT,
       0,
     );

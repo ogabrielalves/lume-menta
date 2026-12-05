@@ -3,6 +3,8 @@ import * as schemaService from "@/services/schemaService";
 import { getErrorMessage } from "@/services/tauri";
 import type { Column } from "@/types/generated/Column";
 import type { TableFilter } from "@/types/generated/TableFilter";
+import type { TableSort } from "@/types/generated/TableSort";
+import { getNextSort } from "@/utils/tableSort";
 import type { JsonValue } from "@/types/generated/serde_json/JsonValue";
 import { DEFAULT_SCHEMA, PAGE_SIZE } from "@/utils/constants";
 
@@ -15,12 +17,13 @@ export function useTableRows(sessionId: string, table: string) {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [filter, setFilter] = useState<TableFilter | null>(null);
+  const [sort, setSort] = useState<TableSort | null>(null);
   const [loadedAt, setLoadedAt] = useState(() => Date.now());
   const requestCount = useRef(0);
   const countRequestCount = useRef(0);
 
   const fetchPage = useCallback(
-    async (nextFilter: TableFilter | null, nextPage: number) => {
+    async (nextFilter: TableFilter | null, nextSort: TableSort | null, nextPage: number) => {
       const requestId = ++requestCount.current;
       setIsLoading(true);
       setError(null);
@@ -31,6 +34,7 @@ export function useTableRows(sessionId: string, table: string) {
           DEFAULT_SCHEMA,
           table,
           nextFilter,
+          nextSort,
           PAGE_SIZE,
           nextPage * PAGE_SIZE,
         );
@@ -79,8 +83,9 @@ export function useTableRows(sessionId: string, table: string) {
 
   useEffect(() => {
     setFilter(null);
+    setSort(null);
     setTotalRows(null);
-    void fetchPage(null, 0);
+    void fetchPage(null, null, 0);
     void countRows(null);
   }, [fetchPage, countRows]);
 
@@ -88,20 +93,30 @@ export function useTableRows(sessionId: string, table: string) {
     (nextFilter: TableFilter | null) => {
       setFilter(nextFilter);
       setTotalRows(null);
-      void fetchPage(nextFilter, 0);
+      void fetchPage(nextFilter, sort, 0);
       void countRows(nextFilter);
     },
-    [fetchPage, countRows],
+    [fetchPage, countRows, sort],
+  );
+
+  const toggleSort = useCallback(
+    (column: string) => {
+      const nextSort = getNextSort(sort, column);
+
+      setSort(nextSort);
+      void fetchPage(filter, nextSort, 0);
+    },
+    [fetchPage, filter, sort],
   );
 
   const reload = useCallback(async () => {
     void countRows(filter);
-    await fetchPage(filter, page);
-  }, [fetchPage, countRows, filter, page]);
+    await fetchPage(filter, sort, page);
+  }, [fetchPage, countRows, filter, sort, page]);
 
   const goToPage = useCallback(
-    (nextPage: number) => fetchPage(filter, nextPage),
-    [fetchPage, filter],
+    (nextPage: number) => fetchPage(filter, sort, nextPage),
+    [fetchPage, filter, sort],
   );
 
   const goToLastPage = useCallback(async () => {
@@ -111,8 +126,8 @@ export function useTableRows(sessionId: string, table: string) {
     if (!hasTotal) return;
 
     const lastPage = Math.max(0, Math.ceil(total / PAGE_SIZE) - 1);
-    await fetchPage(filter, lastPage);
-  }, [totalRows, countRows, fetchPage, filter]);
+    await fetchPage(filter, sort, lastPage);
+  }, [totalRows, countRows, fetchPage, filter, sort]);
 
   return {
     columns,
@@ -123,6 +138,8 @@ export function useTableRows(sessionId: string, table: string) {
     isLoading,
     error,
     loadedAt,
+    sort,
+    toggleSort,
     applyFilter,
     reload,
     goToPage,

@@ -1,5 +1,7 @@
 use crate::error::AppError;
-use crate::models::{Diagram, QueryResult, RowChange, RowKey, TableFilter, TableStructure};
+use crate::models::{
+    Diagram, QueryResult, RowChange, RowKey, TableFilter, TableSort, TableStructure,
+};
 use crate::state::AppState;
 
 pub const MAX_ROW_LIMIT: u32 = 100_000;
@@ -95,6 +97,7 @@ pub async fn fetch_table_rows(
     schema: &str,
     table: &str,
     filter: Option<TableFilter>,
+    sort: Option<TableSort>,
     limit: u32,
     offset: u32,
 ) -> Result<QueryResult, AppError> {
@@ -106,6 +109,7 @@ pub async fn fetch_table_rows(
             schema,
             table,
             filter.as_ref(),
+            sort.as_ref(),
             effective_limit(limit),
             offset,
         )

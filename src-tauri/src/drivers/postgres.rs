@@ -15,7 +15,8 @@ use super::DatabaseDriver;
 use crate::error::AppError;
 use crate::models::{
     Column, ColumnInfo, ConnectionParams, Diagram, DiagramColumn, DiagramTable, FilterOperator,
-    IndexInfo, QueryResult, Relation, RowChange, RowKey, TableFilter, TableStructure, TriggerInfo,
+    IndexInfo, QueryResult, Relation, RowChange, RowKey, TableFilter, TableSort, TableStructure,
+    TriggerInfo,
 };
 
 const MAX_CONNECTIONS: u32 = 5;
@@ -292,11 +293,40 @@ fn build_count_sql(schema: &str, table: &str, filter_sql: &str) -> String {
     )
 }
 
+fn build_order_clause(
+    schema: &str,
+    table: &str,
+    sort: Option<&TableSort>,
+    column_names: &[String],
+) -> Result<String, AppError> {
+    let Some(sort) = sort else {
+        return Ok(String::new());
+    };
+
+    let is_known_column = column_names.contains(&sort.column);
+
+    if !is_known_column {
+        return Err(AppError::InvalidInput(format!(
+            "Coluna {} não existe na tabela.",
+            sort.column
+        )));
+    }
+
+    let direction = if sort.is_descending { "DESC" } else { "ASC" };
+
+    Ok(format!(
+        " ORDER BY {}.{} {direction}",
+        qualified_name(schema, table),
+        quote_identifier(&sort.column)
+    ))
+}
+
 fn build_select_sql(
     schema: &str,
     table: &str,
     column_names: &[String],
     filter_sql: &str,
+    order_sql: &str,
     limit: u32,
     offset: u32,
 ) -> String {
@@ -314,7 +344,7 @@ fn build_select_sql(
     let page_size = u64::from(limit) + 1;
 
     format!(
-        "SELECT {select_list} FROM {}{filter_sql} LIMIT {page_size} OFFSET {offset}",
+        "SELECT {select_list} FROM {}{filter_sql}{order_sql} LIMIT {page_size} OFFSET {offset}",
         qualified_name(schema, table)
     )
 }
@@ -567,6 +597,14 @@ impl DatabaseDriver for PostgresDriver {
         Ok(version)
     }
 
+    async fn database_size(&self) -> Result<u64, AppError> {
+        let size: i64 = sqlx::query_scalar("select pg_database_size(current_database())")
+            .fetch_one(&self.pool)
+            .await?;
+
+        Ok(u64::try_from(size).unwrap_or_default())
+    }
+
     async fn execute_query(&self, sql: &str, limit: usize) -> Result<QueryResult, AppError> {
         let start = Instant::now();
 
@@ -664,6 +702,7 @@ impl DatabaseDriver for PostgresDriver {
         schema: &str,
         table: &str,
         filter: Option<&TableFilter>,
+        sort: Option<&TableSort>,
         limit: u32,
         offset: u32,
     ) -> Result<QueryResult, AppError> {
@@ -688,7 +727,16 @@ impl DatabaseDriver for PostgresDriver {
 
         let column_names: Vec<String> = column_rows.iter().map(|(name, _)| name.clone()).collect();
         let clause = build_filter_clause(filter, &column_rows)?;
-        let sql = build_select_sql(schema, table, &column_names, &clause.sql, limit, offset);
+        let order_sql = build_order_clause(schema, table, sort, &column_names)?;
+        let sql = build_select_sql(
+            schema,
+            table,
+            &column_names,
+            &clause.sql,
+            &order_sql,
+            limit,
+            offset,
+        );
 
         let fetched = bind_filter(sqlx::query(&sql), clause.bind)
             .fetch_all(&self.pool)
@@ -1131,8 +1179,43 @@ mod tests {
     }
 
     #[test]
+    fn builds_order_clause_on_the_original_column() {
+        let sort = TableSort {
+            column: "id".to_string(),
+            is_descending: true,
+        };
+
+        let clause = build_order_clause("public", "users", Some(&sort), &names(&["id"]));
+
+        assert_eq!(
+            clause.unwrap_or_default(),
+            " ORDER BY \"public\".\"users\".\"id\" DESC"
+        );
+    }
+
+    #[test]
+    fn rejects_order_on_unknown_column() {
+        let sort = TableSort {
+            column: "x\"; drop table users; --".to_string(),
+            is_descending: false,
+        };
+
+        let clause = build_order_clause("public", "users", Some(&sort), &names(&["id"]));
+
+        assert!(clause.is_err());
+    }
+
+    #[test]
     fn builds_select_with_extra_row_for_has_more() {
-        let sql = build_select_sql("public", "users", &names(&["id", "name"]), "", 1000, 2000);
+        let sql = build_select_sql(
+            "public",
+            "users",
+            &names(&["id", "name"]),
+            "",
+            "",
+            1000,
+            2000,
+        );
 
         assert_eq!(
             sql,

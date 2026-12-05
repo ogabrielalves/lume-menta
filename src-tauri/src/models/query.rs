@@ -46,6 +46,14 @@ pub enum FilterOperator {
 #[derive(Debug, Clone, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
+pub struct TableSort {
+    pub column: String,
+    pub is_descending: bool,
+}
+
+#[derive(Debug, Clone, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
 pub struct TableFilter {
     pub column: String,
     pub operator: FilterOperator,

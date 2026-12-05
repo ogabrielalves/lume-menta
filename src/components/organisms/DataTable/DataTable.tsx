@@ -2,7 +2,9 @@ import { useVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent, MouseEvent } from "react";
 import type { Column } from "@/types/generated/Column";
+import type { TableSort } from "@/types/generated/TableSort";
 import type { JsonValue } from "@/types/generated/serde_json/JsonValue";
+import { Icon } from "../../particles/Icon";
 import { TypeGlyph } from "../../particles/TypeGlyph";
 import { cx } from "@/utils/classNames";
 import { getTypeKind } from "@/utils/columnTypes";
@@ -19,6 +21,8 @@ export type DataTableProps = {
   editableColumns?: ReadonlySet<string>;
   pendingValues?: ReadonlyMap<string, string>;
   onEditCell?: (rowIndex: number, columnName: string, value: string) => void;
+  sort?: TableSort | null;
+  onToggleSort?: (columnName: string) => void;
 };
 
 type EditingCell = { rowIndex: number; columnName: string };
@@ -64,6 +68,8 @@ export function DataTable({
   editableColumns = EMPTY_COLUMNS,
   pendingValues = EMPTY_VALUES,
   onEditCell,
+  sort = null,
+  onToggleSort,
 }: DataTableProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const wasCancelledRef = useRef(false);
@@ -209,7 +215,7 @@ export function DataTable({
                 onMouseEnter={() => handleMouseEnter(0, columnIndex)}
                 onContextMenu={(event) => handleContextMenu(event, "columns", 0, columnIndex)}
                 className={cx(
-                  "flex cursor-pointer items-center gap-2 truncate border-r border-line px-3.5 font-semibold whitespace-nowrap",
+                  "group/header flex cursor-pointer items-center gap-2 border-r border-line px-3.5 font-semibold whitespace-nowrap",
                   isColumnSelected ? "bg-accent-soft text-accent-strong" : "hover:bg-hover",
                 )}
               >
@@ -224,6 +230,32 @@ export function DataTable({
                 <span className="truncate font-mono text-3xs font-normal text-dim">
                   {column.typeName}
                 </span>
+                {onToggleSort && (
+                  <button
+                    type="button"
+                    aria-label={`Ordenar por ${column.name}`}
+                    title={`Ordenar por ${column.name}`}
+                    onMouseDown={(event) => event.stopPropagation()}
+                    onClick={() => onToggleSort(column.name)}
+                    className={cx(
+                      "ml-auto flex size-6 shrink-0 items-center justify-center rounded border-0 bg-transparent",
+                      sort?.column === column.name
+                        ? "text-accent-strong"
+                        : "text-dim opacity-0 group-hover/header:opacity-100 hover:text-fg focus-visible:opacity-100",
+                    )}
+                  >
+                    <Icon
+                      name={
+                        sort?.column !== column.name
+                          ? "updown"
+                          : sort.isDescending
+                            ? "chevronDown"
+                            : "up"
+                      }
+                      size="sm"
+                    />
+                  </button>
+                )}
               </div>
             );
           })}

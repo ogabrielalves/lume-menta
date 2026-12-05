@@ -43,7 +43,7 @@ mod tests {
 
     use super::*;
     use crate::drivers::DatabaseDriver;
-    use crate::models::{Diagram, RowChange, RowKey, TableFilter, TableStructure};
+    use crate::models::{Diagram, RowChange, RowKey, TableFilter, TableSort, TableStructure};
 
     struct SlowDriver;
 
@@ -51,6 +51,10 @@ mod tests {
     impl DatabaseDriver for SlowDriver {
         async fn server_version(&self) -> Result<String, AppError> {
             Ok("test".to_string())
+        }
+
+        async fn database_size(&self) -> Result<u64, AppError> {
+            Ok(0)
         }
 
         async fn execute_query(&self, _sql: &str, _limit: usize) -> Result<QueryResult, AppError> {
@@ -67,6 +71,7 @@ mod tests {
             _schema: &str,
             _table: &str,
             _filter: Option<&TableFilter>,
+            _sort: Option<&TableSort>,
             _limit: u32,
             _offset: u32,
         ) -> Result<QueryResult, AppError> {

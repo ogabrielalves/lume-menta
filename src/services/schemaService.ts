@@ -3,6 +3,7 @@ import type { QueryResult } from "@/types/generated/QueryResult";
 import type { RowChange } from "@/types/generated/RowChange";
 import type { RowKey } from "@/types/generated/RowKey";
 import type { TableFilter } from "@/types/generated/TableFilter";
+import type { TableSort } from "@/types/generated/TableSort";
 import type { TableStructure } from "@/types/generated/TableStructure";
 import { invokeCommand } from "./tauri";
 
@@ -15,10 +16,19 @@ export function fetchTableRows(
   schema: string,
   table: string,
   filter: TableFilter | null,
+  sort: TableSort | null,
   limit: number,
   offset: number,
 ): Promise<QueryResult> {
-  return invokeCommand("fetch_table_rows", { sessionId, schema, table, filter, limit, offset });
+  return invokeCommand("fetch_table_rows", {
+    sessionId,
+    schema,
+    table,
+    filter,
+    sort,
+    limit,
+    offset,
+  });
 }
 
 export function describeTable(

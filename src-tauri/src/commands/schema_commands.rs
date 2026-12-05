@@ -1,7 +1,9 @@
 use tauri::State;
 
 use crate::error::AppError;
-use crate::models::{Diagram, QueryResult, RowChange, RowKey, TableFilter, TableStructure};
+use crate::models::{
+    Diagram, QueryResult, RowChange, RowKey, TableFilter, TableSort, TableStructure,
+};
 use crate::services::schema_service;
 use crate::state::AppState;
 
@@ -21,11 +23,21 @@ pub async fn fetch_table_rows(
     schema: String,
     table: String,
     filter: Option<TableFilter>,
+    sort: Option<TableSort>,
     limit: u32,
     offset: u32,
 ) -> Result<QueryResult, AppError> {
-    schema_service::fetch_table_rows(&state, &session_id, &schema, &table, filter, limit, offset)
-        .await
+    schema_service::fetch_table_rows(
+        &state,
+        &session_id,
+        &schema,
+        &table,
+        filter,
+        sort,
+        limit,
+        offset,
+    )
+    .await
 }
 
 #[tauri::command]

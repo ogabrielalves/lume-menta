@@ -77,6 +77,8 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
     isLoading,
     error,
     loadedAt,
+    sort,
+    toggleSort,
     applyFilter,
     reload,
     goToPage,
@@ -358,6 +360,8 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
         editableColumns={editableColumns}
         pendingValues={edits}
         onEditCell={handleEditCell}
+        sort={sort}
+        onToggleSort={toggleSort}
       />
     );
   }
