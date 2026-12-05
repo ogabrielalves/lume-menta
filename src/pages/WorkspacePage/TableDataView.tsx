@@ -18,6 +18,7 @@ import { Icon } from "@/components/particles/Icon";
 import { useAsyncData } from "@/hooks/useAsyncData";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { useTableRows } from "@/hooks/useTableRows";
+import { useActivityRecorder } from "@/hooks/useActivityRecorder";
 import { useNotifications } from "@/hooks/useNotifications";
 import * as schemaService from "@/services/schemaService";
 import { getErrorMessage } from "@/services/tauri";
@@ -86,6 +87,7 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
     totalRows,
   } = useTableRows(sessionId, table);
   const notifications = useNotifications();
+  const recordActivity = useActivityRecorder();
   const copyToClipboard = useCopyToClipboard();
   const [column, setColumn] = useState("");
   const [operator, setOperator] = useState<FilterOperator>("equals");
@@ -221,6 +223,7 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
       );
       setEdits(new Map());
       setIsSqlOpen(false);
+      recordActivity({ kind: "apply", subject: table, rows: appliedCount });
       await reload();
       notifications.success(
         "Alterações aplicadas",

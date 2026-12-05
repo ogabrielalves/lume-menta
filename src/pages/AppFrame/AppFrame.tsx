@@ -12,6 +12,7 @@ export type AppFrameProps = {
   activeNav: NavId | null;
   onNavigate: Partial<Record<NavId, () => void>>;
   topBarActions?: ReactNode;
+  background?: ReactNode;
   children: ReactNode;
 };
 
@@ -28,6 +29,7 @@ export function AppFrame({
   activeNav,
   onNavigate,
   topBarActions,
+  background,
   children,
 }: AppFrameProps) {
   const theme = useThemeStore((state) => state.theme);
@@ -60,6 +62,7 @@ export function AppFrame({
     <AppShell
       rail={<NavRail items={items} footerItems={footerItems} />}
       topBar={<TopBar crumbs={crumbs}>{topBarActions}</TopBar>}
+      background={background}
     >
       {children}
     </AppShell>

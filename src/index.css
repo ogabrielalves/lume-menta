@@ -73,7 +73,17 @@
   --animate-icon-pop: icon-pop 0.5s var(--ease-snap) 0.12s backwards;
   --animate-bar-up: bar-up 0.38s var(--ease-snap) both;
   --animate-edited: edited 0.9s ease-out 1;
+  --animate-twinkle: twinkle 4.4s ease-in-out infinite;
 
+  @keyframes twinkle {
+    0%,
+    100% {
+      opacity: 0.2;
+    }
+    50% {
+      opacity: 1;
+    }
+  }
   @keyframes spin {
     to {
       transform: rotate(360deg);
@@ -209,10 +219,12 @@
 
 :root {
   color-scheme: dark;
+  --star-visibility: 1;
 }
 
 :root[data-theme="light"] {
   color-scheme: light;
+  --star-visibility: 0;
 
   --color-app: #eff2f0;
   --color-panel: #f7f9f8;

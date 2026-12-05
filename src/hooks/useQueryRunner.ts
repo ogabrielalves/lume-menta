@@ -2,10 +2,12 @@ import { useCallback, useRef, useState } from "react";
 import * as queryService from "@/services/queryService";
 import { ApiError, getErrorMessage } from "@/services/tauri";
 import type { QueryResult } from "@/types/generated/QueryResult";
+import { useActivityRecorder } from "./useActivityRecorder";
 import { useNotifications } from "./useNotifications";
 
 export function useQueryRunner(sessionId: string, connectionLabel: string) {
   const notifications = useNotifications();
+  const recordActivity = useActivityRecorder();
   const [result, setResult] = useState<QueryResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isRunning, setIsRunning] = useState(false);
@@ -27,6 +29,12 @@ export function useQueryRunner(sessionId: string, connectionLabel: string) {
           : `${executed.affectedRows} ${executed.affectedRows === 1 ? "linha afetada" : "linhas afetadas"}`;
 
         setResult(executed);
+        recordActivity({
+          kind: "query",
+          subject: connectionLabel,
+          rows: executed.rows.length,
+          elapsedMs: executed.elapsedMs,
+        });
         notifications.update(notificationId, {
           kind: "success",
           title: "Consulta concluída",
@@ -50,7 +58,7 @@ export function useQueryRunner(sessionId: string, connectionLabel: string) {
         setIsRunning(false);
       }
     },
-    [sessionId, connectionLabel, notifications],
+    [sessionId, connectionLabel, notifications, recordActivity],
   );
 
   const cancel = useCallback(async () => {

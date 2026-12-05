@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import * as schemaService from "@/services/schemaService";
 import { getErrorMessage } from "@/services/tauri";
+import { useActivityRecorder } from "./useActivityRecorder";
 import type { Column } from "@/types/generated/Column";
 import type { TableFilter } from "@/types/generated/TableFilter";
 import type { TableSort } from "@/types/generated/TableSort";
@@ -19,6 +20,7 @@ export function useTableRows(sessionId: string, table: string) {
   const [filter, setFilter] = useState<TableFilter | null>(null);
   const [sort, setSort] = useState<TableSort | null>(null);
   const [loadedAt, setLoadedAt] = useState(() => Date.now());
+  const recordActivity = useActivityRecorder();
   const requestCount = useRef(0);
   const countRequestCount = useRef(0);
 
@@ -47,6 +49,12 @@ export function useTableRows(sessionId: string, table: string) {
         setPage(nextPage);
         setHasMore(result.hasMore);
         setLoadedAt(Date.now());
+        recordActivity({
+          kind: "read",
+          subject: table,
+          rows: result.rows.length,
+          elapsedMs: result.elapsedMs,
+        });
       } catch (caught) {
         const isCurrent = requestId === requestCount.current;
         if (isCurrent) setError(getErrorMessage(caught));
@@ -55,7 +63,7 @@ export function useTableRows(sessionId: string, table: string) {
         if (isCurrent) setIsLoading(false);
       }
     },
-    [sessionId, table],
+    [sessionId, table, recordActivity],
   );
 
   const countRows = useCallback(
