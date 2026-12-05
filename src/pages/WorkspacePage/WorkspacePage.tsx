@@ -119,6 +119,7 @@ export function WorkspacePage() {
     return visibleTables.map((table) => (
       <TableListItem
         key={table}
+        sessionId={sessionId}
         name={table}
         isCurrent={table === currentTable}
         onOpen={(name) => openTable(name)}

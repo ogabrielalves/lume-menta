@@ -1,54 +1,79 @@
+import { useState } from "react";
 import type { MouseEvent } from "react";
 import { IconButton } from "@/components/atoms/IconButton";
 import { Icon } from "@/components/particles/Icon";
 import { cx } from "@/utils/classNames";
+import { TableColumnsList } from "./TableColumnsList";
 
 type TableListItemProps = {
+  sessionId: string;
   name: string;
   isCurrent: boolean;
   onOpen: (name: string) => void;
   onOpenMenu: (event: MouseEvent, name: string) => void;
 };
 
-export function TableListItem({ name, isCurrent, onOpen, onOpenMenu }: TableListItemProps) {
+export function TableListItem({
+  sessionId,
+  name,
+  isCurrent,
+  onOpen,
+  onOpenMenu,
+}: TableListItemProps) {
+  const [isExpanded, setIsExpanded] = useState(false);
+
   return (
-    <div
-      onContextMenu={(event) => onOpenMenu(event, name)}
-      className={cx(
-        "group flex h-[34px] shrink-0 items-center rounded-lg border",
-        isCurrent
-          ? "border-line-strong bg-card text-fg"
-          : "border-transparent text-fg-soft hover:bg-hover",
-      )}
-    >
-      <button
-        type="button"
-        aria-current={isCurrent ? "page" : undefined}
-        onClick={() => onOpen(name)}
+    <div className="flex shrink-0 flex-col">
+      <div
+        onContextMenu={(event) => onOpenMenu(event, name)}
         className={cx(
-          "flex h-full min-w-0 flex-1 items-center gap-2.5 border-0 bg-transparent px-2.5 text-left text-[13px] text-inherit",
-          isCurrent && "font-semibold",
+          "group flex h-[34px] shrink-0 items-center rounded-lg border",
+          isCurrent
+            ? "border-line-strong bg-card text-fg"
+            : "border-transparent text-fg-soft hover:bg-hover",
         )}
       >
-        <span className={isCurrent ? "text-accent-strong" : "text-dim"}>
-          <Icon name="table" />
+        <button
+          type="button"
+          aria-expanded={isExpanded}
+          aria-label={isExpanded ? `Recolher colunas de ${name}` : `Expandir colunas de ${name}`}
+          onClick={() => setIsExpanded((current) => !current)}
+          className="flex h-full w-7 shrink-0 items-center justify-center border-0 bg-transparent text-dim hover:text-fg"
+        >
+          <span className={cx("flex transition-transform", isExpanded && "rotate-90")}>
+            <Icon name="next" size="sm" />
+          </span>
+        </button>
+        <button
+          type="button"
+          aria-current={isCurrent ? "page" : undefined}
+          onClick={() => onOpen(name)}
+          className={cx(
+            "flex h-full min-w-0 flex-1 items-center gap-2.5 border-0 bg-transparent pr-2.5 pl-0.5 text-left text-[13px] text-inherit",
+            isCurrent && "font-semibold",
+          )}
+        >
+          <span className={isCurrent ? "text-accent-strong" : "text-dim"}>
+            <Icon name="table" />
+          </span>
+          <span className="truncate">{name}</span>
+        </button>
+        <span
+          className={cx(
+            "opacity-0 group-hover:opacity-100 focus-within:opacity-100",
+            isCurrent && "opacity-100",
+          )}
+        >
+          <IconButton
+            icon="dots"
+            label={`Opções de ${name}`}
+            tone="muted"
+            aria-haspopup="menu"
+            onClick={(event) => onOpenMenu(event, name)}
+          />
         </span>
-        <span className="truncate">{name}</span>
-      </button>
-      <span
-        className={cx(
-          "opacity-0 group-hover:opacity-100 focus-within:opacity-100",
-          isCurrent && "opacity-100",
-        )}
-      >
-        <IconButton
-          icon="dots"
-          label={`Opções de ${name}`}
-          tone="muted"
-          aria-haspopup="menu"
-          onClick={(event) => onOpenMenu(event, name)}
-        />
-      </span>
+      </div>
+      {isExpanded && <TableColumnsList sessionId={sessionId} table={name} />}
     </div>
   );
 }
