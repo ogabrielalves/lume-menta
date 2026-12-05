@@ -1,0 +1,69 @@
+mod postgres;
+
+use std::sync::Arc;
+
+use async_trait::async_trait;
+
+use crate::error::AppError;
+use crate::models::{
+    ConnectionParams, Diagram, QueryResult, RowChange, RowKey, TableFilter, TableStructure,
+};
+
+pub use postgres::PostgresDriver;
+
+#[async_trait]
+pub trait DatabaseDriver: Send + Sync {
+    async fn server_version(&self) -> Result<String, AppError>;
+    async fn execute_query(&self, sql: &str, limit: usize) -> Result<QueryResult, AppError>;
+    async fn list_tables(&self, schema: &str) -> Result<Vec<String>, AppError>;
+    async fn fetch_table_rows(
+        &self,
+        schema: &str,
+        table: &str,
+        filter: Option<&TableFilter>,
+        limit: u32,
+        offset: u32,
+    ) -> Result<QueryResult, AppError>;
+    async fn count_rows(
+        &self,
+        schema: &str,
+        table: &str,
+        filter: Option<&TableFilter>,
+    ) -> Result<u64, AppError>;
+    async fn describe_table(&self, schema: &str, table: &str) -> Result<TableStructure, AppError>;
+    async fn get_table_ddl(&self, schema: &str, table: &str) -> Result<String, AppError>;
+    async fn get_diagram(&self, schema: &str, table: &str) -> Result<Diagram, AppError>;
+    async fn update_rows(
+        &self,
+        schema: &str,
+        table: &str,
+        changes: &[RowChange],
+    ) -> Result<u64, AppError>;
+    async fn delete_rows(
+        &self,
+        schema: &str,
+        table: &str,
+        rows: &[RowKey],
+    ) -> Result<u64, AppError>;
+    async fn close(&self);
+}
+
+const POSTGRES_ENGINE: &str = "postgresql";
+
+pub fn ensure_supported(engine: &str) -> Result<(), AppError> {
+    let is_supported = engine == POSTGRES_ENGINE;
+
+    if is_supported {
+        return Ok(());
+    }
+
+    Err(AppError::InvalidInput(format!(
+        "O driver de {engine} ainda não está disponível. Por enquanto só o PostgreSQL conecta."
+    )))
+}
+
+pub async fn connect(params: &ConnectionParams) -> Result<Arc<dyn DatabaseDriver>, AppError> {
+    ensure_supported(&params.engine)?;
+    let driver = PostgresDriver::connect(params).await?;
+    Ok(Arc::new(driver))
+}
