@@ -43,6 +43,7 @@ impl From<LegacyConnection> for SavedConnection {
             ssh: SshSettings::default(),
             tags: Vec::new(),
             last_used_at: legacy.last_used,
+            last_size_bytes: None,
         }
     }
 }
@@ -89,8 +90,10 @@ pub fn upsert_connection(connections: &mut Vec<SavedConnection>, connection: Sav
     match existing {
         Some(slot) => {
             let last_used_at = slot.last_used_at;
+            let last_size_bytes = slot.last_size_bytes;
             *slot = connection;
             slot.last_used_at = last_used_at;
+            slot.last_size_bytes = last_size_bytes;
         }
         None => connections.push(connection),
     }
@@ -101,6 +104,14 @@ pub fn mark_connection_used(connections: &mut [SavedConnection], id: &str, times
 
     if let Some(connection) = existing {
         connection.last_used_at = Some(timestamp);
+    }
+}
+
+pub fn record_database_size(connections: &mut [SavedConnection], id: &str, size_bytes: u64) {
+    let existing = connections.iter_mut().find(|item| item.id == id);
+
+    if let Some(connection) = existing {
+        connection.last_size_bytes = Some(size_bytes);
     }
 }
 
@@ -180,6 +191,7 @@ mod tests {
             ssh: SshSettings::default(),
             tags: Vec::new(),
             last_used_at: None,
+            last_size_bytes: None,
         }
     }
 
@@ -202,6 +214,16 @@ mod tests {
         assert_eq!(list.len(), 1);
         assert_eq!(list[0].name, "Renamed");
         assert_eq!(list[0].last_used_at, Some(100));
+    }
+
+    #[test]
+    fn records_size_and_keeps_it_when_saving_again() {
+        let mut list = vec![connection("a", "A")];
+
+        record_database_size(&mut list, "a", 1024);
+        upsert_connection(&mut list, connection("a", "Renamed"));
+
+        assert_eq!(list[0].last_size_bytes, Some(1024));
     }
 
     #[test]

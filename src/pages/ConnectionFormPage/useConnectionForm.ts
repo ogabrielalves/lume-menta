@@ -144,6 +144,7 @@ export function useConnectionForm(
       ssh: params.ssh,
       tags: values.tags,
       lastUsedAt: editing?.lastUsedAt ?? null,
+      lastSizeBytes: editing?.lastSizeBytes ?? null,
     };
   }
 

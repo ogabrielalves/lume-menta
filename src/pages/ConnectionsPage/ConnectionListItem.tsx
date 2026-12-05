@@ -6,7 +6,7 @@ import { Icon } from "@/components/particles/Icon";
 import { isDatabaseEngine } from "@/utils/engines";
 import type { SavedConnection } from "@/types/generated/SavedConnection";
 import { getTagTone } from "@/utils/tags";
-import { formatConnectionAddress, formatTimeAgo } from "@/utils/format";
+import { formatBytes, formatConnectionAddress, formatTimeAgo } from "@/utils/format";
 
 type ConnectionListItemProps = {
   connection: SavedConnection;
@@ -35,13 +35,13 @@ export function ConnectionListItem({
         type="button"
         disabled={isDisabled}
         onClick={() => onOpen(connection)}
-        className="flex min-h-[58px] min-w-0 flex-1 items-center gap-4 border-0 bg-transparent py-2 pr-2 pl-7 text-left text-inherit"
+        className="flex h-[58px] min-w-0 flex-1 items-center gap-3.5 border-0 bg-transparent pr-2 pl-5 text-left text-inherit"
       >
-        <span className="flex size-[34px] shrink-0 items-center justify-center rounded-lg border border-line-strong bg-card">
+        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-line-strong bg-field">
           {isOpening ? <Spinner /> : engineIcon}
         </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex items-center gap-2 text-sm font-semibold">
+        <span className="flex min-w-0 flex-[0_1_250px] flex-col gap-0.5">
+          <span className="flex items-center gap-2 text-[13.5px] font-semibold">
             <span
               aria-hidden="true"
               className="size-2 shrink-0 rounded-full"
@@ -60,8 +60,15 @@ export function ConnectionListItem({
             </Badge>
           ))}
         </span>
-        <span className="w-24 shrink-0 text-right font-mono text-xs whitespace-nowrap text-muted">
+        <span className="w-[72px] shrink-0 text-right font-mono text-[11.5px] text-muted">
+          {formatBytes(connection.lastSizeBytes)}
+        </span>
+        <span className="flex-1" />
+        <span className="shrink-0 font-mono text-[11.5px] whitespace-nowrap text-dim">
           {formatTimeAgo(connection.lastUsedAt)}
+        </span>
+        <span className="flex w-7 shrink-0 items-center justify-end text-muted opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
+          <Icon name="next" />
         </span>
       </button>
       <span className="pr-3 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">

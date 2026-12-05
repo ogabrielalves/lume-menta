@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { DEFAULT_ENGINE, isDatabaseEngine } from "@/utils/engines";
 import { ErrorMessage } from "@/components/atoms/ErrorMessage";
 import { Spinner } from "@/components/atoms/Spinner";
+import { SegmentedControl } from "@/components/molecules/SegmentedControl";
+import { IconButton } from "@/components/atoms/IconButton";
 import { SearchInput } from "@/components/molecules/SearchInput";
 import { Button } from "@/components/atoms/Button";
 import { Icon } from "@/components/particles/Icon";
@@ -14,9 +16,27 @@ import { useNavigationStore } from "@/stores/navigationStore";
 
 import type { ConnectionParams } from "@/types/generated/ConnectionParams";
 import type { SavedConnection } from "@/types/generated/SavedConnection";
+import { PRESET_TAGS } from "@/utils/tags";
 import { AppFrame } from "@/pages/AppFrame";
 import { ConnectionListItem } from "./ConnectionListItem";
 import { ImportUrlModal } from "./ImportUrlModal";
+
+const ALL_TAGS = "all";
+
+const TAG_FILTER_OPTIONS = [
+  { value: ALL_TAGS, label: "Todas" },
+  ...PRESET_TAGS.map((tag) => ({ value: tag, label: tag })),
+];
+
+type SortKey = "lastUsed" | "name";
+
+function sortConnections(connections: SavedConnection[], sortBy: SortKey): SavedConnection[] {
+  const sorted = [...connections];
+
+  if (sortBy === "name") return sorted.sort((a, b) => a.name.localeCompare(b.name));
+
+  return sorted.sort((a, b) => (b.lastUsedAt ?? 0) - (a.lastUsedAt ?? 0));
+}
 
 export function ConnectionsPage() {
   const { connections, isLoading, error, loadConnections } = useConnectionStore();
@@ -26,6 +46,8 @@ export function ConnectionsPage() {
   const [filter, setFilter] = useState("");
   const [openingId, setOpeningId] = useState<string | null>(null);
   const [isImportOpen, setIsImportOpen] = useState(false);
+  const [tagFilter, setTagFilter] = useState(ALL_TAGS);
+  const [sortBy, setSortBy] = useState<SortKey>("lastUsed");
 
   useEffect(() => {
     void loadConnections();
@@ -33,16 +55,29 @@ export function ConnectionsPage() {
 
   const filteredConnections = useMemo(() => {
     const query = filter.trim().toLowerCase();
-    return connections.filter((connection) =>
-      [connection.name, connection.host, connection.database].some((field) =>
-        field.toLowerCase().includes(query),
-      ),
-    );
-  }, [connections, filter]);
+    const matching = connections.filter((connection) => {
+      const searchable = [
+        connection.name,
+        connection.host,
+        connection.database,
+        ...connection.tags,
+      ];
+      const matchesQuery = searchable.some((field) => field.toLowerCase().includes(query));
+      const matchesTag = tagFilter === ALL_TAGS || connection.tags.includes(tagFilter);
+
+      return matchesQuery && matchesTag;
+    });
+
+    return sortConnections(matching, sortBy);
+  }, [connections, filter, tagFilter, sortBy]);
 
   const isOpeningAny = openingId !== null;
   const hasConnections = connections.length > 0;
   const hasNoMatches = hasConnections && filteredConnections.length === 0;
+
+  function handleToggleSort() {
+    setSortBy((current) => (current === "lastUsed" ? "name" : "lastUsed"));
+  }
 
   function handleNewConnection() {
     goTo({ name: "connectionType" });
@@ -117,6 +152,7 @@ export function ConnectionsPage() {
     );
   }
 
+  const sortLabel = sortBy === "lastUsed" ? "Ordenado por último uso" : "Ordenado por nome";
   const savedLabel = `${String(connections.length).padStart(2, "0")} ${
     connections.length === 1 ? "salva" : "salvas"
   }`;
@@ -138,8 +174,26 @@ export function ConnectionsPage() {
 
           <div className="flex items-center gap-2">
             <div className="flex-1">
-              <SearchInput label="Filtrar por nome ou host" value={filter} onChange={setFilter} />
+              <SearchInput
+                label="Filtrar conexões"
+                placeholder="Filtrar por nome, host ou etiqueta"
+                value={filter}
+                onChange={setFilter}
+              />
             </div>
+            <SegmentedControl
+              label="Filtrar por etiqueta"
+              options={TAG_FILTER_OPTIONS}
+              value={tagFilter}
+              onChange={setTagFilter}
+            />
+            <IconButton
+              icon="sort"
+              label={sortLabel}
+              tone="muted"
+              iconSize="md"
+              onClick={handleToggleSort}
+            />
             <Button onClick={() => setIsImportOpen(true)}>
               <Icon name="link" />
               Importar de URL

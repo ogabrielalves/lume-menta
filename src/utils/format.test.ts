@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatConnectionAddress, formatTimeAgo } from "./format";
+import { formatBytes, formatConnectionAddress, formatTimeAgo } from "./format";
 
 const NOW_IN_MS = 1_700_000_000_000;
 const NOW_IN_SECONDS = NOW_IN_MS / 1000;
@@ -31,5 +31,19 @@ describe("formatConnectionAddress", () => {
 
   it("omits the database when empty", () => {
     expect(formatConnectionAddress({ host: "db", port: 5432, database: "" })).toBe("db:5432");
+  });
+});
+
+describe("formatBytes", () => {
+  it("formats sizes like the design", () => {
+    expect(formatBytes(4.8 * 1024 * 1024)).toBe("4.8 MB");
+    expect(formatBytes(96 * 1024 * 1024)).toBe("96 MB");
+    expect(formatBytes(1.4 * 1024 ** 3)).toBe("1.4 GB");
+    expect(formatBytes(14 * 1024 ** 3)).toBe("14 GB");
+    expect(formatBytes(512)).toBe("512 B");
+  });
+
+  it("returns a dash when unknown", () => {
+    expect(formatBytes(null)).toBe("—");
   });
 });

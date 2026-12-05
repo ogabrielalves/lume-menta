@@ -43,3 +43,24 @@ export function formatConnectionAddress(
   const databaseSuffix = hasDatabase ? `/${connection.database}` : "";
   return `${connection.host}:${connection.port}${databaseSuffix}`;
 }
+
+const BYTE_UNITS = ["B", "KB", "MB", "GB", "TB"];
+
+export function formatBytes(bytes: number | null): string {
+  const isUnknown = bytes === null;
+
+  if (isUnknown) return "—";
+
+  let value = bytes;
+  let unitIndex = 0;
+
+  while (value >= 1024 && unitIndex < BYTE_UNITS.length - 1) {
+    value /= 1024;
+    unitIndex += 1;
+  }
+
+  const shouldKeepDecimal = value < 10 && unitIndex > 0;
+  const text = shouldKeepDecimal ? value.toFixed(1) : String(Math.round(value));
+
+  return `${text} ${BYTE_UNITS[unitIndex]}`;
+}

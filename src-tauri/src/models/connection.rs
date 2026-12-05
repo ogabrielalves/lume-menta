@@ -76,6 +76,9 @@ pub struct SavedConnection {
     pub tags: Vec<String>,
     #[ts(type = "number | null")]
     pub last_used_at: Option<i64>,
+    #[serde(default)]
+    #[ts(type = "number | null")]
+    pub last_size_bytes: Option<u64>,
 }
 
 #[derive(Serialize, TS)]

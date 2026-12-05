@@ -69,11 +69,15 @@ async fn establish(
     Ok((driver, Some(tunnel)))
 }
 
-fn touch_last_used(state: &AppState, id: &str) -> Option<SavedConnection> {
+fn touch_last_used(state: &AppState, id: &str, size_bytes: Option<u64>) -> Option<SavedConnection> {
     let data_dir = state.data_dir();
     let mut connections = connection_store::load_connections(data_dir).ok()?;
 
     connection_store::mark_connection_used(&mut connections, id, Utc::now().timestamp());
+
+    if let Some(size) = size_bytes {
+        connection_store::record_database_size(&mut connections, id, size);
+    }
 
     if let Err(error) = connection_store::persist_connections(data_dir, &connections) {
         tracing::warn!(error = %error, "failed to persist last used time");
@@ -164,10 +168,11 @@ pub async fn open_connection(
 ) -> Result<String, AppError> {
     let params = with_stored_secrets(params, saved_connection_id.as_deref());
     let (driver, tunnel) = establish(state, params).await?;
+    let size_bytes = driver.database_size().await.ok();
     let session_id = state.add_session(driver, tunnel).await;
 
     if let Some(id) = saved_connection_id {
-        touch_last_used(state, &id);
+        touch_last_used(state, &id, size_bytes);
     }
 
     Ok(session_id)
@@ -213,8 +218,9 @@ pub async fn open_saved_connection(
     };
 
     let (driver, tunnel) = establish(state, params).await?;
+    let size_bytes = driver.database_size().await.ok();
     let session_id = state.add_session(driver, tunnel).await;
-    let updated = touch_last_used(state, id).unwrap_or(connection);
+    let updated = touch_last_used(state, id, size_bytes).unwrap_or(connection);
 
     Ok(ConnectedSession {
         session_id,
