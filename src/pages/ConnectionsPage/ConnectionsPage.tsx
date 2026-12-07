@@ -113,7 +113,10 @@ export function ConnectionsPage() {
 
   function handleImport(params: Partial<ConnectionParams>) {
     setIsImportOpen(false);
-    goTo({ name: "connectionForm", engine: DEFAULT_ENGINE, editing: null, prefill: params });
+    const importedEngine = params.engine ?? DEFAULT_ENGINE;
+    const engine = isDatabaseEngine(importedEngine) ? importedEngine : DEFAULT_ENGINE;
+
+    goTo({ name: "connectionForm", engine, editing: null, prefill: params });
   }
 
   async function handleOpen(connection: SavedConnection, afterOpen?: () => void) {

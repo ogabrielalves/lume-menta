@@ -22,7 +22,9 @@ use crate::models::{
 const MAX_CONNECTIONS: u32 = 5;
 const ACQUIRE_TIMEOUT: Duration = Duration::from_secs(10);
 const MAX_DIAGRAM_NEIGHBORS: usize = 11;
-const ROW_RETURNING_KEYWORDS: [&str; 6] = ["select", "with", "show", "explain", "values", "table"];
+const ROW_RETURNING_KEYWORDS: [&str; 8] = [
+    "select", "with", "show", "explain", "values", "table", "describe", "desc",
+];
 
 const COLUMNS_SQL: &str = "select a.attname::text, format_type(a.atttypid, a.atttypmod), not a.attnotnull, \
     pg_get_expr(d.adbin, d.adrelid), col_description(a.attrelid, a.attnum)::text, \
@@ -671,7 +673,12 @@ impl DatabaseDriver for PostgresDriver {
              union \
              select p.proname::text, 'fn' from pg_proc p \
              join pg_namespace n on n.oid = p.pronamespace \
-             where n.nspname = $1 and p.prokind in ('f','p')",
+             where n.nspname = $1 and p.prokind in ('f','p') \
+             union \
+             select t.tgname::text, 'tg' from pg_trigger t \
+             join pg_class c on c.oid = t.tgrelid \
+             join pg_namespace n on n.oid = c.relnamespace \
+             where n.nspname = $1 and not t.tgisinternal",
         )
         .bind(schema)
         .fetch_all(&self.pool)
@@ -1005,6 +1012,7 @@ impl DatabaseDriver for PostgresDriver {
 fn object_kind(pg_kind: &str) -> ObjectKind {
     match pg_kind {
         "fn" => ObjectKind::Function,
+        "tg" => ObjectKind::Trigger,
         "v" | "m" => ObjectKind::View,
         _ => ObjectKind::Table,
     }
@@ -1035,14 +1043,19 @@ mod tests {
             ("users_view".to_string(), "v".to_string()),
             ("users".to_string(), "r".to_string()),
             ("accounts".to_string(), "f".to_string()),
+            ("audit_users".to_string(), "tg".to_string()),
         ];
 
         let objects = sort_objects(rows);
         let names: Vec<&str> = objects.iter().map(|object| object.name.as_str()).collect();
 
-        assert_eq!(names, ["accounts", "users", "users_view", "uuid_nil"]);
+        assert_eq!(
+            names,
+            ["accounts", "users", "users_view", "uuid_nil", "audit_users"]
+        );
         assert_eq!(objects[2].kind, ObjectKind::View);
         assert_eq!(objects[3].kind, ObjectKind::Function);
+        assert_eq!(objects[4].kind, ObjectKind::Trigger);
     }
 
     fn names(values: &[&str]) -> Vec<String> {

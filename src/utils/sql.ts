@@ -1,3 +1,5 @@
+import { DEFAULT_SCHEMA } from "./constants";
+
 export type SqlTokenKind = "plain" | "keyword" | "function" | "string" | "number" | "comment";
 export type SqlToken = { text: string; kind: SqlTokenKind };
 
@@ -14,19 +16,76 @@ const SQL_KEYWORDS = new Set(
 const TOKEN_PATTERN =
   /(--[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|('(?:[^']|'')*'?)|("(?:[^"]|"")*"?)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_][A-Za-z0-9_]*)|(\s+|.)/g;
 
-export function quoteIdentifier(identifier: string): string {
+const MYSQL_ENGINE = "mysql";
+
+export function isMysql(engine: string): boolean {
+  return engine === MYSQL_ENGINE;
+}
+
+export function getDefaultSchema(engine: string, database: string): string {
+  return isMysql(engine) ? database : DEFAULT_SCHEMA;
+}
+
+export function quoteIdentifier(identifier: string, engine = "postgresql"): string {
+  if (isMysql(engine)) return `\`${identifier.replace(/`/g, "``")}\``;
+
   return `"${identifier.replace(/"/g, '""')}"`;
 }
 
-export function functionDefinitionSql(schema: string, name: string): string {
-  const schemaLiteral = `'${schema.replace(/'/g, "''")}'`;
-  const nameLiteral = `'${name.replace(/'/g, "''")}'`;
+function quoteLiteral(value: string): string {
+  return `'${value.replace(/'/g, "''")}'`;
+}
+
+export function duplicateTableSql(
+  schema: string,
+  table: string,
+  copyName: string,
+  engine: string,
+): string[] {
+  const source = `${quoteIdentifier(schema, engine)}.${quoteIdentifier(table, engine)}`;
+  const copy = `${quoteIdentifier(schema, engine)}.${quoteIdentifier(copyName, engine)}`;
+
+  if (isMysql(engine)) {
+    return [`CREATE TABLE ${copy} LIKE ${source}`, `INSERT INTO ${copy} SELECT * FROM ${source}`];
+  }
+
+  return [`CREATE TABLE ${copy} AS TABLE ${source}`];
+}
+
+export function functionDefinitionSql(schema: string, name: string, engine = "postgresql"): string {
+  const schemaLiteral = quoteLiteral(schema);
+  const nameLiteral = quoteLiteral(name);
+
+  if (isMysql(engine)) {
+    return [
+      "SELECT routine_type, routine_name, routine_definition AS definition",
+      "FROM information_schema.routines",
+      `WHERE routine_schema = ${schemaLiteral} AND routine_name = ${nameLiteral};`,
+    ].join("\n");
+  }
 
   return [
     "SELECT pg_get_functiondef(p.oid) AS definition",
     "FROM pg_proc p",
     "JOIN pg_namespace n ON n.oid = p.pronamespace",
     `WHERE n.nspname = ${schemaLiteral} AND p.proname = ${nameLiteral};`,
+  ].join("\n");
+}
+
+export function triggerDefinitionSql(schema: string, name: string, engine = "postgresql"): string {
+  const schemaLiteral = quoteLiteral(schema);
+  const nameLiteral = quoteLiteral(name);
+
+  if (isMysql(engine)) {
+    return `SHOW CREATE TRIGGER ${quoteIdentifier(schema, engine)}.${quoteIdentifier(name, engine)};`;
+  }
+
+  return [
+    "SELECT c.relname AS table_name, pg_get_triggerdef(t.oid) AS definition",
+    "FROM pg_trigger t",
+    "JOIN pg_class c ON c.oid = t.tgrelid",
+    "JOIN pg_namespace n ON n.oid = c.relnamespace",
+    `WHERE n.nspname = ${schemaLiteral} AND t.tgname = ${nameLiteral} AND NOT t.tgisinternal;`,
   ].join("\n");
 }
 

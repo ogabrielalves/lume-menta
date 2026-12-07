@@ -7,7 +7,7 @@ import { EntityDiagram } from "@/components/organisms/EntityDiagram";
 import { SearchInput } from "@/components/molecules/SearchInput";
 import { useAsyncData } from "@/hooks/useAsyncData";
 import * as schemaService from "@/services/schemaService";
-import { DEFAULT_SCHEMA } from "@/utils/constants";
+import { useSqlContext } from "@/hooks/useSqlContext";
 import { layoutDiagram } from "@/utils/diagramLayout";
 
 type TableDiagramViewProps = {
@@ -27,13 +27,14 @@ function roundZoom(value: number): number {
 }
 
 export function TableDiagramView({ sessionId, table, allTables, onBack }: TableDiagramViewProps) {
+  const { schema } = useSqlContext();
   const [focusTable, setFocusTable] = useState(table);
   const [zoom, setZoom] = useState(1);
   const [search, setSearch] = useState("");
 
   const load = useCallback(
-    () => schemaService.getDiagram(sessionId, DEFAULT_SCHEMA, focusTable),
-    [sessionId, focusTable],
+    () => schemaService.getDiagram(sessionId, schema, focusTable),
+    [sessionId, schema, focusTable],
   );
   const { data: diagram, error, isLoading } = useAsyncData(load);
   const layout = useMemo(() => (diagram ? layoutDiagram(diagram) : null), [diagram]);

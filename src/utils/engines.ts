@@ -70,6 +70,12 @@ export const ENGINES: EngineInfo[] = [
 export const DEFAULT_ENGINE: DatabaseEngine = "postgresql";
 export const DEFAULT_SSH_PORT = 22;
 
+const AVAILABLE_ENGINES: DatabaseEngine[] = ["postgresql", "mysql"];
+
+export function isEngineAvailable(engine: DatabaseEngine): boolean {
+  return AVAILABLE_ENGINES.includes(engine);
+}
+
 export function isDatabaseEngine(value: string): value is DatabaseEngine {
   return ENGINES.some((item) => item.engine === value);
 }

@@ -8,6 +8,7 @@ pub enum ObjectKind {
     Table,
     View,
     Function,
+    Trigger,
 }
 
 #[derive(Debug, Clone, Serialize, TS)]

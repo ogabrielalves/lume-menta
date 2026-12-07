@@ -21,8 +21,8 @@ import { useNavigationStore } from "@/stores/navigationStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useTabStore } from "@/stores/tabStore";
 import { cx } from "@/utils/classNames";
-import { DEFAULT_SCHEMA } from "@/utils/constants";
-import { functionDefinitionSql } from "@/utils/sql";
+import { useSqlContext } from "@/hooks/useSqlContext";
+import { functionDefinitionSql, triggerDefinitionSql } from "@/utils/sql";
 import type { SchemaObject } from "@/types/generated/SchemaObject";
 import type { SavedQuery } from "@/utils/savedQueriesStorage";
 import type { QueryTab } from "@/types/workspace";
@@ -42,6 +42,10 @@ import { useTableActions } from "./useTableActions";
 type MenuState = { table: string; kind: SchemaObject["kind"]; x: number; y: number };
 type SavedMenuState = { query: SavedQuery; x: number; y: number };
 type NameDialog = { kind: "save"; tab: QueryTab } | { kind: "rename"; query: SavedQuery };
+
+function hasData(kind: SchemaObject["kind"]): boolean {
+  return kind === "table" || kind === "view";
+}
 
 const SAVED_QUERY_MENU_ENTRIES: ContextMenuEntry[] = [
   { id: "rename", label: "Editar nome", icon: "pencil" },
@@ -80,20 +84,21 @@ export function WorkspacePage() {
   const [savedFilter, setSavedFilter] = useState("");
 
   const sessionId = session?.id ?? "";
+  const { schema, engine } = useSqlContext();
   const { objects, error, isLoading, reload } = useWorkspaceTables(sessionId);
   const actions = useTableActions(sessionId, reload, (table) =>
     setHiddenTables((previous) => new Set(previous).add(table)),
   );
 
   const tableNames = useMemo(
-    () => objects.filter((object) => object.kind !== "function").map((object) => object.name),
+    () => objects.filter((object) => hasData(object.kind)).map((object) => object.name),
     [objects],
   );
 
   const visibleObjects = useMemo(() => {
     const query = filter.trim().toLowerCase();
     return objects.filter((object) => {
-      const isHidden = object.kind !== "function" && hiddenTables.has(object.name);
+      const isHidden = hasData(object.kind) && hiddenTables.has(object.name);
 
       return !isHidden && object.name.toLowerCase().includes(query);
     });
@@ -202,7 +207,8 @@ export function WorkspacePage() {
   }
 
   function handleOpenObject(name: string, kind: SchemaObject["kind"]) {
-    if (kind === "function") return openQuery(functionDefinitionSql(DEFAULT_SCHEMA, name));
+    if (kind === "function") return openQuery(functionDefinitionSql(schema, name, engine));
+    if (kind === "trigger") return openQuery(triggerDefinitionSql(schema, name, engine));
 
     openTable(name);
   }
@@ -216,7 +222,7 @@ export function WorkspacePage() {
       );
     if (error) return <ErrorMessage message={error} />;
     if (hasNoTables) {
-      return <p className="px-2.5 py-2 text-sm text-muted">Nenhuma tabela no schema public.</p>;
+      return <p className="px-2.5 py-2 text-sm text-muted">Nenhuma tabela no schema {schema}.</p>;
     }
     if (hasNoMatches) return <p className="px-2.5 py-2 text-sm text-muted">Nada encontrado.</p>;
 
@@ -226,7 +232,7 @@ export function WorkspacePage() {
         sessionId={sessionId}
         name={object.name}
         kind={object.kind}
-        isCurrent={object.kind !== "function" && object.name === currentTable}
+        isCurrent={hasData(object.kind) && object.name === currentTable}
         onOpen={(name) => handleOpenObject(name, object.kind)}
         onOpenMenu={(event, name) => handleOpenMenu(event, name, object.kind)}
       />
@@ -251,7 +257,7 @@ export function WorkspacePage() {
   const tablesSidebar = (
     <Sidebar
       footer={sidebarFooter}
-      title={`Tabelas · public`}
+      title={`Tabelas · ${schema}`}
       count={objects.length}
       searchLabel="Filtrar tabelas"
       searchValue={filter}
@@ -311,7 +317,7 @@ export function WorkspacePage() {
 
   const sidebar = isSavedOpen ? savedQueriesSidebar : tablesSidebar;
 
-  const crumbs = [connection.name, activeTab ? "public" : "Tabelas"];
+  const crumbs = [connection.name, activeTab ? schema : "Tabelas"];
   const activeLabel = activeTab?.kind === "table" ? activeTab.table : activeTab?.title;
   if (activeLabel) crumbs.push(activeLabel);
 

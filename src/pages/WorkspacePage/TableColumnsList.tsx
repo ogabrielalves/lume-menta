@@ -5,7 +5,7 @@ import { TypeGlyph } from "@/components/particles/TypeGlyph";
 import { useAsyncData } from "@/hooks/useAsyncData";
 import * as schemaService from "@/services/schemaService";
 import { getTypeKind } from "@/utils/columnTypes";
-import { DEFAULT_SCHEMA } from "@/utils/constants";
+import { useSqlContext } from "@/hooks/useSqlContext";
 
 type TableColumnsListProps = {
   sessionId: string;
@@ -13,9 +13,10 @@ type TableColumnsListProps = {
 };
 
 export function TableColumnsList({ sessionId, table }: TableColumnsListProps) {
+  const { schema } = useSqlContext();
   const load = useCallback(
-    () => schemaService.describeTable(sessionId, DEFAULT_SCHEMA, table),
-    [sessionId, table],
+    () => schemaService.describeTable(sessionId, schema, table),
+    [sessionId, schema, table],
   );
   const { data, error, isLoading } = useAsyncData(load);
 

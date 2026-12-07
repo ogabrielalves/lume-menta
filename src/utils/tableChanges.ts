@@ -1,3 +1,4 @@
+import { quoteIdentifier } from "./sql";
 import type { Column } from "@/types/generated/Column";
 import type { RowKey } from "@/types/generated/RowKey";
 import type { RowChange } from "@/types/generated/RowChange";
@@ -72,24 +73,28 @@ export function toRowKeys(
   }));
 }
 
-function formatIdentifier(identifier: string): string {
+function formatIdentifier(identifier: string, engine: string): string {
   const isSimple = SIMPLE_IDENTIFIER.test(identifier);
 
-  return isSimple ? identifier : `"${identifier.replace(/"/g, '""')}"`;
+  return isSimple ? identifier : quoteIdentifier(identifier, engine);
 }
 
 function formatLiteral(value: string): string {
   return `'${value.replace(/'/g, "''")}'`;
 }
 
-export function buildChangeSql(table: string, changes: RowChange[]): string[] {
+export function buildChangeSql(
+  table: string,
+  changes: RowChange[],
+  engine = "postgresql",
+): string[] {
   return changes.map((change) => {
     const conditions = change.key
-      .map((key) => `${formatIdentifier(key.column)} = ${formatLiteral(key.value)}`)
+      .map((key) => `${formatIdentifier(key.column, engine)} = ${formatLiteral(key.value)}`)
       .join(" AND ");
     const value = change.value === null ? "NULL" : formatLiteral(change.value);
 
-    return `UPDATE ${formatIdentifier(table)} SET ${formatIdentifier(change.column)} = ${value} WHERE ${conditions};`;
+    return `UPDATE ${formatIdentifier(table, engine)} SET ${formatIdentifier(change.column, engine)} = ${value} WHERE ${conditions};`;
   });
 }
 

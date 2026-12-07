@@ -11,12 +11,14 @@ const KIND_ICONS: Record<ObjectKind, IconName> = {
   table: "table",
   view: "eye",
   function: "sigma",
+  trigger: "bolt",
 };
 
 const KIND_COLORS: Record<ObjectKind, string | null> = {
   table: null,
   view: "text-warn",
   function: "text-accent-strong",
+  trigger: "text-orange",
 };
 
 type TableListItemProps = {
@@ -37,9 +39,9 @@ export function TableListItem({
   onOpenMenu,
 }: TableListItemProps) {
   const [isExpanded, setIsExpanded] = useState(false);
-  const isFunction = kind === "function";
+  const isRoutine = kind === "function" || kind === "trigger";
 
-  if (isFunction) {
+  if (isRoutine) {
     return (
       <button
         type="button"

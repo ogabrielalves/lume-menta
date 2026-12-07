@@ -3,9 +3,12 @@ export type TypeKind = "int" | "num" | "money" | "text" | "ts" | "bool" | "json"
 const TYPE_RULES: { kind: TypeKind; pattern: RegExp }[] = [
   { kind: "uuid", pattern: /^uuid/ },
   { kind: "money", pattern: /^money/ },
-  { kind: "int", pattern: /^(int|serial|bigserial|smallserial|oid)/ },
+  {
+    kind: "int",
+    pattern: /^(int|tinyint|smallint|mediumint|bigint|serial|bigserial|smallserial|oid)/,
+  },
   { kind: "num", pattern: /^(numeric|decimal|float|double|real)/ },
-  { kind: "ts", pattern: /^(timestamp|date|time|interval)/ },
+  { kind: "ts", pattern: /^(timestamp|date|time|year|interval)/ },
   { kind: "bool", pattern: /^bool/ },
   { kind: "json", pattern: /^json/ },
 ];

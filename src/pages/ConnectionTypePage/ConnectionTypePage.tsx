@@ -6,7 +6,7 @@ import { DatabaseIcon } from "@/components/particles/DatabaseIcon";
 import { Icon } from "@/components/particles/Icon";
 import { useNavigationStore } from "@/stores/navigationStore";
 import { cx } from "@/utils/classNames";
-import { DEFAULT_ENGINE, ENGINES, getEngineInfo } from "@/utils/engines";
+import { DEFAULT_ENGINE, ENGINES, getEngineInfo, isEngineAvailable } from "@/utils/engines";
 import type { DatabaseEngine } from "@/utils/engines";
 
 type DetailStatProps = {
@@ -32,7 +32,7 @@ export function ConnectionTypePage() {
   const visibleTypes = ENGINES.filter((type) => type.name.toLowerCase().includes(normalizedQuery));
   const hasNoResults = visibleTypes.length === 0;
   const selected = getEngineInfo(selectedEngine);
-  const isSelectedAvailable = selected.engine === DEFAULT_ENGINE;
+  const isSelectedAvailable = isEngineAvailable(selected.engine);
   const portLabel = selected.isFileBased ? "arquivo" : String(selected.defaultPort);
   const statusLabel = isSelectedAvailable ? "disponível" : "em breve";
   const driverNote = isSelectedAvailable

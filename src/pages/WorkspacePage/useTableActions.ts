@@ -5,9 +5,9 @@ import * as schemaService from "@/services/schemaService";
 import { getErrorMessage } from "@/services/tauri";
 import { useTabStore } from "@/stores/tabStore";
 import { useNotifications } from "@/hooks/useNotifications";
-import { DEFAULT_SCHEMA } from "@/utils/constants";
+import { useSqlContext } from "@/hooks/useSqlContext";
 import { downloadTextFile, toCsv } from "@/utils/export";
-import { quoteIdentifier } from "@/utils/sql";
+import { duplicateTableSql, quoteIdentifier } from "@/utils/sql";
 import type { TableMenuAction } from "./tableMenu";
 
 const EXPORT_ROW_LIMIT = 100000;
@@ -17,20 +17,21 @@ export type PendingAction = {
   table: string;
 };
 
-function qualifiedName(table: string): string {
-  return `${quoteIdentifier(DEFAULT_SCHEMA)}.${quoteIdentifier(table)}`;
-}
-
 export function useTableActions(
   sessionId: string,
   reloadTables: () => void,
   onHide: (table: string) => void,
 ) {
   const { openTable, openQuery, renameTable, removeTable } = useTabStore();
+  const { schema, engine } = useSqlContext();
   const notifications = useNotifications();
   const copyToClipboard = useCopyToClipboard();
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const [isActing, setIsActing] = useState(false);
+
+  function qualifiedName(table: string): string {
+    return `${quoteIdentifier(schema, engine)}.${quoteIdentifier(table, engine)}`;
+  }
 
   function runStatement(sql: string) {
     return queryService.executeQuery(sessionId, crypto.randomUUID(), sql);
@@ -39,7 +40,7 @@ export function useTableActions(
   async function exportTable(table: string) {
     const result = await schemaService.fetchTableRows(
       sessionId,
-      DEFAULT_SCHEMA,
+      schema,
       table,
       null,
       null,
@@ -52,7 +53,9 @@ export function useTableActions(
 
   async function duplicateTable(table: string) {
     const copyName = `${table}_copia`;
-    await runStatement(`CREATE TABLE ${qualifiedName(copyName)} AS TABLE ${qualifiedName(table)}`);
+    for (const statement of duplicateTableSql(schema, table, copyName, engine)) {
+      await runStatement(statement);
+    }
     reloadTables();
     notifications.success("Tabela duplicada", `Criada ${copyName}.`);
   }
@@ -72,7 +75,7 @@ export function useTableActions(
         case "hide":
           return onHide(table);
         case "create":
-          return openQuery(await schemaService.getTableDdl(sessionId, DEFAULT_SCHEMA, table));
+          return openQuery(await schemaService.getTableDdl(sessionId, schema, table));
         case "selectTop":
           return openQuery(`SELECT *\nFROM ${qualifiedName(table)}\nLIMIT 100;`);
         case "duplicate":
@@ -92,7 +95,7 @@ export function useTableActions(
 
     if (kind === "rename") {
       await runStatement(
-        `ALTER TABLE ${qualifiedName(table)} RENAME TO ${quoteIdentifier(newName)}`,
+        `ALTER TABLE ${qualifiedName(table)} RENAME TO ${quoteIdentifier(newName, engine)}`,
       );
       renameTable(table, newName);
       notifications.success("Tabela renomeada", `${table} agora é ${newName}.`);

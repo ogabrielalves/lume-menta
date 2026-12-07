@@ -55,7 +55,7 @@ export function ImportUrlModal({ onClose, onImport }: ImportUrlModalProps) {
           id="connection-url"
           isMono
           autoComplete="off"
-          placeholder="postgres://usuario:senha@host:5432/banco"
+          placeholder="postgres:// ou mysql://usuario:senha@host/banco"
           value={url}
           onChange={(event) => handleChange(event.target.value)}
           onKeyDown={(event) => handleKeyDown(event.key)}

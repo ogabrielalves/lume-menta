@@ -1,5 +1,4 @@
 export const DEFAULT_SCHEMA = "public";
-export const DEFAULT_POSTGRES_PORT = 5432;
 export const PAGE_SIZE = 100;
 
 export type ConnectionColor = { label: string; value: string };

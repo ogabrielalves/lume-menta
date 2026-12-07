@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { functionDefinitionSql, quoteIdentifier, tokenizeSql } from "./sql";
+import {
+  duplicateTableSql,
+  functionDefinitionSql,
+  getDefaultSchema,
+  quoteIdentifier,
+  tokenizeSql,
+  triggerDefinitionSql,
+} from "./sql";
 
 const kindsOf = (sql: string) =>
   tokenizeSql(sql)
@@ -13,12 +20,52 @@ describe("quoteIdentifier", () => {
   });
 });
 
+describe("mysql dialect", () => {
+  it("quotes identifiers with backticks", () => {
+    expect(quoteIdentifier("users", "mysql")).toBe("`users`");
+    expect(quoteIdentifier("we`ird", "mysql")).toBe("`we``ird`");
+  });
+
+  it("uses the connected database as the schema", () => {
+    expect(getDefaultSchema("mysql", "shop")).toBe("shop");
+    expect(getDefaultSchema("postgresql", "shop")).toBe("public");
+  });
+
+  it("duplicates a table with the right statements per engine", () => {
+    expect(duplicateTableSql("shop", "users", "users_copia", "mysql")).toEqual([
+      "CREATE TABLE `shop`.`users_copia` LIKE `shop`.`users`",
+      "INSERT INTO `shop`.`users_copia` SELECT * FROM `shop`.`users`",
+    ]);
+    expect(duplicateTableSql("public", "users", "users_copia", "postgresql")).toEqual([
+      'CREATE TABLE "public"."users_copia" AS TABLE "public"."users"',
+    ]);
+  });
+
+  it("reads routine and trigger definitions from mysql", () => {
+    expect(functionDefinitionSql("shop", "double_it", "mysql")).toContain(
+      "information_schema.routines",
+    );
+    expect(triggerDefinitionSql("shop", "audit", "mysql")).toBe(
+      "SHOW CREATE TRIGGER `shop`.`audit`;",
+    );
+  });
+});
+
 describe("functionDefinitionSql", () => {
   it("filters by schema and function name, escaping quotes", () => {
     const sql = functionDefinitionSql("public", "o'brien");
 
     expect(sql).toContain("n.nspname = 'public'");
     expect(sql).toContain("p.proname = 'o''brien'");
+  });
+});
+
+describe("triggerDefinitionSql", () => {
+  it("filters by schema and trigger name, escaping quotes", () => {
+    const sql = triggerDefinitionSql("public", "o'brien");
+
+    expect(sql).toContain("n.nspname = 'public'");
+    expect(sql).toContain("t.tgname = 'o''brien'");
   });
 });
 

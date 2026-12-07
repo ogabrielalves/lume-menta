@@ -15,7 +15,7 @@ import { getErrorMessage } from "@/services/tauri";
 import { useNotifications } from "@/hooks/useNotifications";
 import type { TableStructure } from "@/types/generated/TableStructure";
 import { cx } from "@/utils/classNames";
-import { DEFAULT_SCHEMA } from "@/utils/constants";
+import { useSqlContext } from "@/hooks/useSqlContext";
 
 type Section = "Colunas" | "Índices" | "Relações" | "Gatilhos";
 
@@ -184,9 +184,10 @@ export function TableStructureView({
   onBack,
   onOpenDiagram,
 }: TableStructureViewProps) {
+  const { schema } = useSqlContext();
   const load = useCallback(
-    () => schemaService.describeTable(sessionId, DEFAULT_SCHEMA, table),
-    [sessionId, table],
+    () => schemaService.describeTable(sessionId, schema, table),
+    [sessionId, schema, table],
   );
   const { data: structure, error, isLoading, reload } = useAsyncData(load);
   const copyToClipboard = useCopyToClipboard();
@@ -208,7 +209,7 @@ export function TableStructureView({
 
   async function handleCopyDdl() {
     try {
-      const ddl = await schemaService.getTableDdl(sessionId, DEFAULT_SCHEMA, table);
+      const ddl = await schemaService.getTableDdl(sessionId, schema, table);
       await copyToClipboard(ddl, "CREATE TABLE copiado.");
     } catch (caught) {
       notifications.error("Não foi possível copiar o CREATE", getErrorMessage(caught));
@@ -249,9 +250,7 @@ export function TableStructureView({
           </span>
           <h1 className="flex items-baseline gap-2 text-4xl leading-none font-bold tracking-tighter">
             {table}
-            <span className="font-mono text-xs font-normal tracking-normal text-dim">
-              {DEFAULT_SCHEMA}
-            </span>
+            <span className="font-mono text-xs font-normal tracking-normal text-dim">{schema}</span>
           </h1>
         </div>
         <span className="flex-1" />

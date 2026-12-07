@@ -1,8 +1,21 @@
 import type { ConnectionParams } from "@/types/generated/ConnectionParams";
-import { DEFAULT_POSTGRES_PORT } from "./constants";
+import { getEngineInfo } from "./engines";
+import type { DatabaseEngine } from "./engines";
 
-const SECURE_MODES = ["require", "verify-ca", "verify-full"];
-const VERIFYING_MODES = ["verify-ca", "verify-full"];
+const ENGINE_BY_PROTOCOL: Record<string, DatabaseEngine> = {
+  "postgres:": "postgresql",
+  "postgresql:": "postgresql",
+  "mysql:": "mysql",
+};
+
+const SECURE_MODES = ["require", "required", "verify-ca", "verify-full", "verify-identity"];
+const VERIFYING_MODES = ["verify-ca", "verify-full", "verify-identity"];
+
+function readSslMode(url: URL): string {
+  const raw = url.searchParams.get("sslmode") ?? url.searchParams.get("ssl-mode") ?? "";
+
+  return raw.toLowerCase().replace(/_/g, "-");
+}
 
 export function parseConnectionUrl(rawUrl: string): Partial<ConnectionParams> {
   let url: URL;
@@ -13,17 +26,18 @@ export function parseConnectionUrl(rawUrl: string): Partial<ConnectionParams> {
     throw new Error("URL inválida. Exemplo: postgres://usuario:senha@host:5432/banco");
   }
 
-  const isPostgresUrl = /^postgres(ql)?:$/.test(url.protocol);
+  const engine = ENGINE_BY_PROTOCOL[url.protocol];
 
-  if (!isPostgresUrl) {
-    throw new Error("A URL precisa começar com postgres:// ou postgresql://");
+  if (!engine) {
+    throw new Error("A URL precisa começar com postgres://, postgresql:// ou mysql://");
   }
 
-  const sslMode = url.searchParams.get("sslmode") ?? "";
+  const sslMode = readSslMode(url);
 
   return {
+    engine,
     host: decodeURIComponent(url.hostname),
-    port: url.port ? Number(url.port) : DEFAULT_POSTGRES_PORT,
+    port: url.port ? Number(url.port) : getEngineInfo(engine).defaultPort,
     user: decodeURIComponent(url.username),
     password: decodeURIComponent(url.password),
     database: decodeURIComponent(url.pathname.replace(/^\//, "")),

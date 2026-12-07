@@ -1,3 +1,4 @@
+mod mysql;
 mod postgres;
 
 use std::sync::Arc;
@@ -10,6 +11,7 @@ use crate::models::{
     TableSort, TableStructure,
 };
 
+pub use mysql::MySqlDriver;
 pub use postgres::PostgresDriver;
 
 #[async_trait]
@@ -52,21 +54,29 @@ pub trait DatabaseDriver: Send + Sync {
 }
 
 const POSTGRES_ENGINE: &str = "postgresql";
+const MYSQL_ENGINE: &str = "mysql";
 
 pub fn ensure_supported(engine: &str) -> Result<(), AppError> {
-    let is_supported = engine == POSTGRES_ENGINE;
+    let is_supported = engine == POSTGRES_ENGINE || engine == MYSQL_ENGINE;
 
     if is_supported {
         return Ok(());
     }
 
     Err(AppError::InvalidInput(format!(
-        "O driver de {engine} ainda não está disponível. Por enquanto só o PostgreSQL conecta."
+        "O driver de {engine} ainda não está disponível. Por enquanto só PostgreSQL e MySQL conectam."
     )))
 }
 
 pub async fn connect(params: &ConnectionParams) -> Result<Arc<dyn DatabaseDriver>, AppError> {
     ensure_supported(&params.engine)?;
+    let is_mysql = params.engine == MYSQL_ENGINE;
+
+    if is_mysql {
+        let driver = MySqlDriver::connect(params).await?;
+        return Ok(Arc::new(driver));
+    }
+
     let driver = PostgresDriver::connect(params).await?;
     Ok(Arc::new(driver))
 }

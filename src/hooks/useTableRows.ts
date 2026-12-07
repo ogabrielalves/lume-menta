@@ -7,9 +7,11 @@ import type { TableFilter } from "@/types/generated/TableFilter";
 import type { TableSort } from "@/types/generated/TableSort";
 import { getNextSort } from "@/utils/tableSort";
 import type { JsonValue } from "@/types/generated/serde_json/JsonValue";
-import { DEFAULT_SCHEMA, PAGE_SIZE } from "@/utils/constants";
+import { PAGE_SIZE } from "@/utils/constants";
+import { useSqlContext } from "./useSqlContext";
 
 export function useTableRows(sessionId: string, table: string) {
+  const { schema } = useSqlContext();
   const [columns, setColumns] = useState<Column[]>([]);
   const [rows, setRows] = useState<JsonValue[][]>([]);
   const [page, setPage] = useState(0);
@@ -33,7 +35,7 @@ export function useTableRows(sessionId: string, table: string) {
       try {
         const result = await schemaService.fetchTableRows(
           sessionId,
-          DEFAULT_SCHEMA,
+          schema,
           table,
           nextFilter,
           nextSort,
@@ -63,7 +65,7 @@ export function useTableRows(sessionId: string, table: string) {
         if (isCurrent) setIsLoading(false);
       }
     },
-    [sessionId, table, recordActivity],
+    [sessionId, schema, table, recordActivity],
   );
 
   const countRows = useCallback(
@@ -71,12 +73,7 @@ export function useTableRows(sessionId: string, table: string) {
       const requestId = ++countRequestCount.current;
 
       try {
-        const total = await schemaService.countTableRows(
-          sessionId,
-          DEFAULT_SCHEMA,
-          table,
-          nextFilter,
-        );
+        const total = await schemaService.countTableRows(sessionId, schema, table, nextFilter);
         const isCurrent = requestId === countRequestCount.current;
 
         if (isCurrent) setTotalRows(total);
@@ -86,7 +83,7 @@ export function useTableRows(sessionId: string, table: string) {
         return null;
       }
     },
-    [sessionId, table],
+    [sessionId, schema, table],
   );
 
   useEffect(() => {

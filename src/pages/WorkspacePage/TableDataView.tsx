@@ -25,7 +25,8 @@ import { getErrorMessage } from "@/services/tauri";
 import { useTabStore } from "@/stores/tabStore";
 import type { FilterOperator } from "@/types/generated/FilterOperator";
 import type { TableFilter } from "@/types/generated/TableFilter";
-import { DEFAULT_SCHEMA, PAGE_SIZE } from "@/utils/constants";
+import { PAGE_SIZE } from "@/utils/constants";
+import { useSqlContext } from "@/hooks/useSqlContext";
 import { toInsertSql, toJson, toJsonData, toMarkdown, toPlainText } from "@/utils/export";
 import {
   describeSelectedRows,
@@ -75,6 +76,7 @@ const FIRST_ROW_SELECTION: TableSelection = {
 };
 
 export function TableDataView({ sessionId, table }: TableDataViewProps) {
+  const { schema, engine } = useSqlContext();
   const {
     columns,
     rows,
@@ -107,8 +109,8 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
   const [isApplying, setIsApplying] = useState(false);
   const setTableDirty = useTabStore((state) => state.setTableDirty);
   const loadStructure = useCallback(
-    () => schemaService.describeTable(sessionId, DEFAULT_SCHEMA, table),
-    [sessionId, table],
+    () => schemaService.describeTable(sessionId, schema, table),
+    [sessionId, schema, table],
   );
   const { data: structure } = useAsyncData(loadStructure);
 
@@ -131,7 +133,7 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
     () => toRowChanges(edits, rows, columns, primaryColumns),
     [edits, rows, columns, primaryColumns],
   );
-  const sqlLines = useMemo(() => buildChangeSql(table, changes), [table, changes]);
+  const sqlLines = useMemo(() => buildChangeSql(table, changes, engine), [table, changes, engine]);
   const isReadOnlyTable = structure !== null && !canEdit;
   const editHint = isReadOnlyTable
     ? "Sem chave primária: somente leitura"
@@ -221,12 +223,7 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
     setIsApplying(true);
 
     try {
-      const appliedCount = await schemaService.applyTableChanges(
-        sessionId,
-        DEFAULT_SCHEMA,
-        table,
-        changes,
-      );
+      const appliedCount = await schemaService.applyTableChanges(sessionId, schema, table, changes);
       setEdits(new Map());
       setIsSqlOpen(false);
       recordActivity({ kind: "apply", subject: table, rows: appliedCount });
@@ -277,7 +274,7 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
 
     if (id === "copySql") {
       void copyToClipboard(
-        toInsertSql(table, slice.columns, slice.rows),
+        toInsertSql(table, slice.columns, slice.rows, engine),
         `${selectionLabel} em SQL.`,
       );
     }
@@ -302,12 +299,7 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
         (_, offset) => selectedRowIndex + offset,
       );
       const keys = toRowKeys(selectedIndexes, rows, columns, primaryColumns);
-      const deletedCount = await schemaService.deleteTableRows(
-        sessionId,
-        DEFAULT_SCHEMA,
-        table,
-        keys,
-      );
+      const deletedCount = await schemaService.deleteTableRows(sessionId, schema, table, keys);
       setIsConfirmingDelete(false);
       setSelection(FIRST_ROW_SELECTION);
       await reload();

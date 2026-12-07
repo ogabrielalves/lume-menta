@@ -74,8 +74,13 @@ function toSqlLiteral(value: JsonValue): string {
   return `'${text.replace(/'/g, "''")}'`;
 }
 
-export function toInsertSql(table: string, columns: Column[], rows: JsonValue[][]): string {
-  const columnList = columns.map((column) => quoteIdentifier(column.name)).join(", ");
+export function toInsertSql(
+  table: string,
+  columns: Column[],
+  rows: JsonValue[][],
+  engine = "postgresql",
+): string {
+  const columnList = columns.map((column) => quoteIdentifier(column.name, engine)).join(", ");
 
   return rows
     .map((row) => {
@@ -83,7 +88,7 @@ export function toInsertSql(table: string, columns: Column[], rows: JsonValue[][
         .map((cell, index) => toSqlLiteral(coerceCellValue(cell, columns[index].typeName)))
         .join(", ");
 
-      return `INSERT INTO ${quoteIdentifier(table)} (${columnList}) VALUES (${values});`;
+      return `INSERT INTO ${quoteIdentifier(table, engine)} (${columnList}) VALUES (${values});`;
     })
     .join("\n");
 }

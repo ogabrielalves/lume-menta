@@ -8,6 +8,7 @@ describe("parseConnectionUrl", () => {
     );
 
     expect(parsed).toEqual({
+      engine: "postgresql",
       host: "db.example.com",
       port: 6543,
       user: "ana",
@@ -25,8 +26,30 @@ describe("parseConnectionUrl", () => {
     expect(parsed.shouldRejectUnauthorized).toBe(true);
   });
 
-  it("rejects invalid and non-postgres urls", () => {
+  it("parses mysql urls with the mysql engine and port", () => {
+    const parsed = parseConnectionUrl("mysql://root:s3cret@127.0.0.1/lumedb");
+
+    expect(parsed).toMatchObject({
+      engine: "mysql",
+      host: "127.0.0.1",
+      port: 3306,
+      user: "root",
+      password: "s3cret",
+      database: "lumedb",
+      isSslEnabled: false,
+    });
+  });
+
+  it("reads mysql ssl-mode values", () => {
+    const required = parseConnectionUrl("mysql://u:p@host/db?ssl-mode=REQUIRED");
+    const verified = parseConnectionUrl("mysql://u:p@host/db?ssl-mode=VERIFY_IDENTITY");
+
+    expect(required).toMatchObject({ isSslEnabled: true, shouldRejectUnauthorized: false });
+    expect(verified).toMatchObject({ isSslEnabled: true, shouldRejectUnauthorized: true });
+  });
+
+  it("rejects invalid and unsupported urls", () => {
     expect(() => parseConnectionUrl("isso nao e url")).toThrow("URL inválida");
-    expect(() => parseConnectionUrl("mysql://u:p@host/db")).toThrow("postgres://");
+    expect(() => parseConnectionUrl("mongodb://u:p@host/db")).toThrow("mysql://");
   });
 });

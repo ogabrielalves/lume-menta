@@ -14,6 +14,7 @@ import { SqlEditor } from "@/components/organisms/SqlEditor";
 import { SplitPaneLayout } from "@/components/templates/SplitPaneLayout";
 import { Icon } from "@/components/particles/Icon";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
+import { useSqlContext } from "@/hooks/useSqlContext";
 import { useQueryRunner } from "@/hooks/useQueryRunner";
 import { useNotifications } from "@/hooks/useNotifications";
 import {
@@ -63,6 +64,7 @@ export function QueryView({
 }: QueryViewProps) {
   const { result, error, isRunning, run, cancel } = useQueryRunner(sessionId, connectionLabel);
   const notifications = useNotifications();
+  const { engine } = useSqlContext();
   const copyToClipboard = useCopyToClipboard();
   const [sql, setSql] = useState(initialSql);
   const [selectedSql, setSelectedSql] = useState("");
@@ -109,7 +111,7 @@ export function QueryView({
 
     if (id === "copySql") {
       void copyToClipboard(
-        toInsertSql(RESULT_TABLE_NAME, slice.columns, slice.rows),
+        toInsertSql(RESULT_TABLE_NAME, slice.columns, slice.rows, engine),
         `${selectionLabel} em SQL.`,
       );
     }
