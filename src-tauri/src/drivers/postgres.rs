@@ -1132,6 +1132,7 @@ mod tests {
         ConnectionParams {
             engine: "postgresql".to_string(),
             ssh: SshSettings::default(),
+            cassandra: Default::default(),
             ssh_secret: String::new(),
             host: "localhost".to_string(),
             port: 5432,

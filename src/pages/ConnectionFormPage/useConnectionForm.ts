@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import * as connectionService from "@/services/connectionService";
+import type { CassandraSettings } from "@/types/generated/CassandraSettings";
 import type { ConnectionParams } from "@/types/generated/ConnectionParams";
+import type { Consistency } from "@/types/generated/Consistency";
 import type { SavedConnection } from "@/types/generated/SavedConnection";
 import type { SshSettings } from "@/types/generated/SshSettings";
 import { DEFAULT_CONNECTION_COLOR } from "@/utils/constants";
@@ -28,6 +30,11 @@ export type ConnectionFormValues = {
   sshAuthMethod: SshAuthMethod;
   sshPrivateKeyPath: string;
   sshSecret: string;
+  consistency: Consistency;
+  datacenter: string;
+  caCertificatePath: string;
+  clientCertificatePath: string;
+  clientKeyPath: string;
 };
 
 function buildInitialValues(
@@ -56,6 +63,11 @@ function buildInitialValues(
     sshAuthMethod: prefill?.ssh?.authMethod ?? editing?.ssh.authMethod ?? "password",
     sshPrivateKeyPath: prefill?.ssh?.privateKeyPath ?? editing?.ssh.privateKeyPath ?? "",
     sshSecret: "",
+    consistency: editing?.cassandra.consistency ?? "localQuorum",
+    datacenter: editing?.cassandra.datacenter ?? "",
+    caCertificatePath: editing?.cassandra.caCertificatePath ?? "",
+    clientCertificatePath: editing?.cassandra.clientCertificatePath ?? "",
+    clientKeyPath: editing?.cassandra.clientKeyPath ?? "",
   };
 }
 
@@ -109,6 +121,16 @@ export function useConnectionForm(
     };
   }
 
+  function toCassandraSettings(): CassandraSettings {
+    return {
+      consistency: values.consistency,
+      datacenter: values.datacenter.trim(),
+      caCertificatePath: values.caCertificatePath.trim(),
+      clientCertificatePath: values.clientCertificatePath.trim(),
+      clientKeyPath: values.clientKeyPath.trim(),
+    };
+  }
+
   function toParams(): ConnectionParams {
     return {
       engine,
@@ -122,6 +144,7 @@ export function useConnectionForm(
       isSslEnabled: values.isSslEnabled,
       shouldRejectUnauthorized: values.shouldRejectUnauthorized,
       isReadOnly: values.isReadOnly,
+      cassandra: toCassandraSettings(),
     };
   }
 
@@ -143,6 +166,7 @@ export function useConnectionForm(
       shouldSavePassword: values.shouldSavePassword,
       ssh: params.ssh,
       tags: values.tags,
+      cassandra: params.cassandra,
       lastUsedAt: editing?.lastUsedAt ?? null,
       lastSizeBytes: editing?.lastSizeBytes ?? null,
     };

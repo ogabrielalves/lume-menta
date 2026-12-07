@@ -220,6 +220,7 @@ pub async fn open_saved_connection(
         is_ssl_enabled: connection.is_ssl_enabled,
         should_reject_unauthorized: connection.should_reject_unauthorized,
         is_read_only: connection.is_read_only,
+        cassandra: connection.cassandra.clone(),
     };
 
     let (driver, tunnel) = establish(state, params).await?;

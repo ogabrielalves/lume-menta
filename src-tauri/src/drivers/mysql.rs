@@ -1341,6 +1341,7 @@ mod integration_tests {
         let params = ConnectionParams {
             engine: "mysql".to_string(),
             ssh: SshSettings::default(),
+            cassandra: Default::default(),
             ssh_secret: String::new(),
             host: "127.0.0.1".to_string(),
             port: 3307,

@@ -7,8 +7,8 @@ mod schema;
 pub use change::{ColumnValue, KeyValue};
 pub use change::{RowChange, RowInsert, RowKey};
 pub use connection::{
-    ConnectedSession, ConnectionParams, ConnectionSecrets, SavedConnection, SshAuthMethod,
-    SshSettings,
+    CassandraSettings, ConnectedSession, ConnectionParams, ConnectionSecrets, Consistency,
+    SavedConnection, SshAuthMethod, SshSettings,
 };
 pub use query::{Column, FilterOperator, QueryResult, TableFilter, TableSort};
 pub use schema::{

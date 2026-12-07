@@ -24,6 +24,8 @@ import { isCassandra } from "@/utils/sql";
 import type { DatabaseEngine } from "@/utils/engines";
 import { Icon } from "@/components/particles/Icon";
 import { DatabaseIcon } from "@/components/particles/DatabaseIcon";
+import { CertificateFields } from "./CertificateFields";
+import { ClusterFields } from "./ClusterFields";
 import { SshFields } from "./SshFields";
 import { TagPicker } from "./TagPicker";
 import { ToggleCard } from "./ToggleCard";
@@ -350,6 +352,12 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
               </Section>
             )}
 
+            {isCassandra(engine) && (
+              <Section icon="server" title="Cluster">
+                <ClusterFields values={values} setValue={setValue} />
+              </Section>
+            )}
+
             <Section icon="pencil" title={t("connectionForm.preferences")}>
               <div className="flex flex-col gap-2">
                 <span className="font-mono text-2xs font-medium tracking-[0.12em] text-dim uppercase">
@@ -447,6 +455,7 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
                   >
                     {t("connectionForm.rejectUnauthorized")}
                   </Checkbox>
+                  {isCassandra(engine) && <CertificateFields values={values} setValue={setValue} />}
                 </ToggleCard>
                 <ToggleCard
                   id="ssh-title"

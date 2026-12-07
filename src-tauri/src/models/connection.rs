@@ -35,6 +35,31 @@ impl Default for SshSettings {
     }
 }
 
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase")]
+#[ts(export)]
+pub enum Consistency {
+    One,
+    LocalOne,
+    Two,
+    Three,
+    Quorum,
+    #[default]
+    LocalQuorum,
+    All,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "camelCase", default)]
+#[ts(export)]
+pub struct CassandraSettings {
+    pub consistency: Consistency,
+    pub datacenter: String,
+    pub ca_certificate_path: String,
+    pub client_certificate_path: String,
+    pub client_key_path: String,
+}
+
 #[derive(Clone, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 #[ts(export)]
@@ -52,6 +77,8 @@ pub struct ConnectionParams {
     pub is_ssl_enabled: bool,
     pub should_reject_unauthorized: bool,
     pub is_read_only: bool,
+    #[serde(default)]
+    pub cassandra: CassandraSettings,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -74,6 +101,8 @@ pub struct SavedConnection {
     pub ssh: SshSettings,
     #[serde(default)]
     pub tags: Vec<String>,
+    #[serde(default)]
+    pub cassandra: CassandraSettings,
     #[ts(type = "number | null")]
     pub last_used_at: Option<i64>,
     #[serde(default)]

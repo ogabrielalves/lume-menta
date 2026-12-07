@@ -7,17 +7,25 @@ use std::{
 
 use async_trait::async_trait;
 use rustls::{
-    client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier},
+    client::{
+        danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier},
+        WebPkiServerVerifier,
+    },
     crypto::{aws_lc_rs, CryptoProvider},
-    pki_types::{CertificateDer, ServerName, UnixTime},
-    ClientConfig, DigitallySignedStruct, RootCertStore, SignatureScheme,
+    pki_types::{pem::PemObject, CertificateDer, PrivateKeyDer, ServerName, UnixTime},
+    CertificateError, ClientConfig, DigitallySignedStruct, RootCertStore, SignatureScheme,
 };
 use scylla::{
-    client::{session::Session, session_builder::SessionBuilder},
+    client::{
+        execution_profile::ExecutionProfile, session::Session, session_builder::SessionBuilder,
+    },
     errors::{ExecutionError, PrepareError, RequestAttemptError, TranslationError},
-    policies::address_translator::{AddressTranslator, UntranslatedPeer},
+    policies::{
+        address_translator::{AddressTranslator, UntranslatedPeer},
+        load_balancing::DefaultPolicy,
+    },
     response::{query_result::QueryResult as CqlResult, PagingState, PagingStateResponse},
-    statement::{prepared::PreparedStatement, Statement},
+    statement::{prepared::PreparedStatement, Consistency, Statement},
     value::{CqlValue, Row},
 };
 use serde_json::Value;
@@ -26,9 +34,9 @@ use super::cassandra_values::{from_text, to_json, type_name};
 use super::DatabaseDriver;
 use crate::error::AppError;
 use crate::models::{
-    Column, ColumnInfo, ConnectionParams, Diagram, DiagramColumn, DiagramTable, FilterOperator,
-    IndexInfo, ObjectKind, QueryResult, RowChange, RowInsert, RowKey, SchemaObject, TableFilter,
-    TableSort, TableStructure, TriggerInfo,
+    self, CassandraSettings, Column, ColumnInfo, ConnectionParams, Diagram, DiagramColumn,
+    DiagramTable, FilterOperator, IndexInfo, ObjectKind, QueryResult, RowChange, RowInsert, RowKey,
+    SchemaObject, TableFilter, TableSort, TableStructure, TriggerInfo,
 };
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
@@ -169,27 +177,177 @@ impl ServerCertVerifier for AcceptAnyCertificate {
     }
 }
 
-fn tls_config(should_reject_unauthorized: bool) -> Result<Arc<ClientConfig>, AppError> {
-    let provider = Arc::new(aws_lc_rs::default_provider());
-    let builder = ClientConfig::builder_with_provider(Arc::clone(&provider))
-        .with_safe_default_protocol_versions()
-        .map_err(|error| AppError::Connection(error.to_string()))?;
+#[derive(Debug)]
+struct IgnoreServerName(Arc<WebPkiServerVerifier>);
 
-    if should_reject_unauthorized {
-        let mut roots = RootCertStore::empty();
-        roots.add_parsable_certificates(rustls_native_certs::load_native_certs().certs);
+impl ServerCertVerifier for IgnoreServerName {
+    fn verify_server_cert(
+        &self,
+        end_entity: &CertificateDer<'_>,
+        intermediates: &[CertificateDer<'_>],
+        server_name: &ServerName<'_>,
+        ocsp_response: &[u8],
+        now: UnixTime,
+    ) -> Result<ServerCertVerified, rustls::Error> {
+        let outcome =
+            self.0
+                .verify_server_cert(end_entity, intermediates, server_name, ocsp_response, now);
 
-        return Ok(Arc::new(
-            builder.with_root_certificates(roots).with_no_client_auth(),
+        match outcome {
+            Err(rustls::Error::InvalidCertificate(
+                CertificateError::NotValidForName | CertificateError::NotValidForNameContext { .. },
+            )) => Ok(ServerCertVerified::assertion()),
+            other => other,
+        }
+    }
+
+    fn verify_tls12_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
+        self.0.verify_tls12_signature(message, cert, dss)
+    }
+
+    fn verify_tls13_signature(
+        &self,
+        message: &[u8],
+        cert: &CertificateDer<'_>,
+        dss: &DigitallySignedStruct,
+    ) -> Result<HandshakeSignatureValid, rustls::Error> {
+        self.0.verify_tls13_signature(message, cert, dss)
+    }
+
+    fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
+        self.0.supported_verify_schemes()
+    }
+}
+
+fn unreadable_file(path: &str, error: impl std::fmt::Display) -> AppError {
+    AppError::Connection(format!("não foi possível ler {path} ({error})."))
+}
+
+fn read_certificates(path: &str) -> Result<Vec<CertificateDer<'static>>, AppError> {
+    let certificates = CertificateDer::pem_file_iter(path)
+        .map_err(|error| unreadable_file(path, error))?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|error| unreadable_file(path, error))?;
+
+    if certificates.is_empty() {
+        return Err(unreadable_file(path, "nenhum certificado PEM no arquivo"));
+    }
+
+    Ok(certificates)
+}
+
+fn read_private_key(path: &str) -> Result<PrivateKeyDer<'static>, AppError> {
+    let content = std::fs::read_to_string(path).map_err(|error| unreadable_file(path, error))?;
+    let is_encrypted = content.contains("ENCRYPTED");
+
+    if is_encrypted {
+        return Err(unreadable_file(
+            path,
+            "chave protegida por senha não é suportada",
         ));
     }
 
-    let config = builder
-        .dangerous()
-        .with_custom_certificate_verifier(Arc::new(AcceptAnyCertificate(provider)))
-        .with_no_client_auth();
+    PrivateKeyDer::from_pem_slice(content.as_bytes()).map_err(|error| unreadable_file(path, error))
+}
 
-    Ok(Arc::new(config))
+fn server_verifier(
+    settings: &CassandraSettings,
+    should_reject_unauthorized: bool,
+    provider: &Arc<CryptoProvider>,
+) -> Result<Arc<dyn ServerCertVerifier>, AppError> {
+    if !should_reject_unauthorized {
+        return Ok(Arc::new(AcceptAnyCertificate(Arc::clone(provider))));
+    }
+
+    let ca_path = settings.ca_certificate_path.trim();
+    let has_own_authority = !ca_path.is_empty();
+    let mut roots = RootCertStore::empty();
+
+    if has_own_authority {
+        roots.add_parsable_certificates(read_certificates(ca_path)?);
+    } else {
+        roots.add_parsable_certificates(rustls_native_certs::load_native_certs().certs);
+    }
+
+    let verifier =
+        WebPkiServerVerifier::builder_with_provider(Arc::new(roots), Arc::clone(provider))
+            .build()
+            .map_err(|error| AppError::Connection(error.to_string()))?;
+
+    if has_own_authority {
+        return Ok(Arc::new(IgnoreServerName(verifier)));
+    }
+
+    Ok(verifier)
+}
+
+fn tls_config(
+    settings: &CassandraSettings,
+    should_reject_unauthorized: bool,
+) -> Result<Arc<ClientConfig>, AppError> {
+    let provider = Arc::new(aws_lc_rs::default_provider());
+    let verifier = server_verifier(settings, should_reject_unauthorized, &provider)?;
+    let builder = ClientConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .map_err(|error| AppError::Connection(error.to_string()))?
+        .dangerous()
+        .with_custom_certificate_verifier(verifier);
+    let certificate_path = settings.client_certificate_path.trim();
+    let key_path = settings.client_key_path.trim();
+
+    match (certificate_path.is_empty(), key_path.is_empty()) {
+        (true, true) => Ok(Arc::new(builder.with_no_client_auth())),
+        (false, false) => builder
+            .with_client_auth_cert(
+                read_certificates(certificate_path)?,
+                read_private_key(key_path)?,
+            )
+            .map(Arc::new)
+            .map_err(|error| {
+                AppError::Connection(format!("certificado de cliente inválido ({error})."))
+            }),
+        _ => Err(AppError::InvalidInput(
+            "Informe o certificado de cliente e a chave dele, os dois juntos.".to_string(),
+        )),
+    }
+}
+
+fn driver_consistency(consistency: models::Consistency) -> Consistency {
+    match consistency {
+        models::Consistency::One => Consistency::One,
+        models::Consistency::LocalOne => Consistency::LocalOne,
+        models::Consistency::Two => Consistency::Two,
+        models::Consistency::Three => Consistency::Three,
+        models::Consistency::Quorum => Consistency::Quorum,
+        models::Consistency::LocalQuorum => Consistency::LocalQuorum,
+        models::Consistency::All => Consistency::All,
+    }
+}
+
+fn execution_profile(settings: &CassandraSettings) -> ExecutionProfile {
+    let mut profile =
+        ExecutionProfile::builder().consistency(driver_consistency(settings.consistency));
+    let datacenter = settings.datacenter.trim();
+
+    if !datacenter.is_empty() {
+        let policy = DefaultPolicy::builder()
+            .prefer_datacenter(datacenter.to_string())
+            .build();
+        profile = profile.load_balancing_policy(policy);
+    }
+
+    profile.build()
+}
+
+fn system_statement(cql: impl Into<String>) -> Statement {
+    let mut statement = Statement::new(cql);
+    statement.set_consistency(Consistency::LocalOne);
+    statement
 }
 
 async fn resolve(host: &str, port: u16) -> Result<Vec<SocketAddr>, AppError> {
@@ -216,6 +374,7 @@ fn session_builder(
     let mut builder = SessionBuilder::new()
         .connection_timeout(CONNECT_TIMEOUT)
         .known_node_addr(contact)
+        .default_execution_profile_handle(execution_profile(&params.cassandra).into_handle())
         .address_translator(Arc::new(translator));
     let has_user = !params.user.is_empty();
 
@@ -230,7 +389,8 @@ fn session_builder(
     }
 
     if params.is_ssl_enabled {
-        builder = builder.tls_context(Some(tls_config(params.should_reject_unauthorized)?));
+        let config = tls_config(&params.cassandra, params.should_reject_unauthorized)?;
+        builder = builder.tls_context(Some(config));
     }
 
     Ok(builder)
@@ -252,35 +412,87 @@ async fn open_session(
 
 async fn has_other_nodes(session: &Session) -> Result<bool, AppError> {
     let result = session
-        .query_unpaged("SELECT peer FROM system.peers LIMIT 1", &[])
+        .query_unpaged(
+            system_statement("SELECT peer FROM system.peers LIMIT 1"),
+            &[],
+        )
         .await
         .map_err(query_error)?;
 
     Ok(!read_rows(result)?.1.is_empty())
 }
 
+async fn ensure_known_datacenter(session: &Session, datacenter: &str) -> Result<(), AppError> {
+    let mut known = Vec::new();
+
+    for table in ["system.local", "system.peers"] {
+        let cql = format!("SELECT data_center FROM {table}");
+        let result = session
+            .query_unpaged(system_statement(cql), &[])
+            .await
+            .map_err(query_error)?;
+        known.extend(read_rows(result)?.1.iter().map(|row| text_at(row, 0)));
+    }
+
+    let is_known = known.iter().any(|name| name == datacenter);
+
+    if is_known {
+        return Ok(());
+    }
+
+    known.sort_unstable();
+    known.dedup();
+
+    Err(AppError::Connection(format!(
+        "o datacenter \"{datacenter}\" não existe neste cluster. Disponíveis: {}.",
+        known.join(", ")
+    )))
+}
+
 async fn connect_through(
     params: &ConnectionParams,
     contact: SocketAddr,
 ) -> Result<Session, AppError> {
-    let session = open_session(params, contact, true).await?;
+    let mut without_datacenter = params.clone();
+    without_datacenter.cassandra.datacenter = String::new();
+    let probe = open_session(&without_datacenter, contact, true).await?;
+    let datacenter = params.cassandra.datacenter.trim();
+    let has_datacenter = !datacenter.is_empty();
+
+    if has_datacenter {
+        ensure_known_datacenter(&probe, datacenter).await?;
+    }
+
     let is_remote = !contact.ip().is_loopback();
-    let should_discover_nodes = is_remote && has_other_nodes(&session).await?;
+    let should_discover_nodes = is_remote && has_other_nodes(&probe).await?;
 
     if should_discover_nodes {
         return open_session(params, contact, false).await;
     }
 
-    Ok(session)
+    if has_datacenter {
+        return open_session(params, contact, true).await;
+    }
+
+    Ok(probe)
 }
 
 fn query_error(error: ExecutionError) -> AppError {
-    match error {
-        ExecutionError::LastAttemptError(RequestAttemptError::DbError(_, message)) => {
-            AppError::Query(message)
-        }
-        other => AppError::Query(other.to_string()),
+    if let ExecutionError::LastAttemptError(RequestAttemptError::DbError(_, message)) = &error {
+        return AppError::Query(message.clone());
     }
+
+    let detail = error.to_string();
+    let has_unreachable_node = detail.contains("pool is broken");
+
+    if has_unreachable_node {
+        return AppError::Query(
+            "há nós do cluster fora do ar e a consistência escolhida não pôde ser atendida."
+                .to_string(),
+        );
+    }
+
+    AppError::Query(detail)
 }
 
 fn prepare_error(error: PrepareError) -> AppError {
@@ -297,6 +509,28 @@ fn connection_error(detail: String) -> AppError {
     let is_missing_login = detail.contains("Authentication is required");
     let is_untrusted_certificate = detail.contains("invalid peer certificate");
     let is_plaintext_server = detail.contains("InvalidContentType");
+
+    let is_certificate_required = detail.contains("CertificateRequired");
+    let is_client_certificate_refused =
+        detail.contains("UnknownCA") || detail.contains("BadCertificate");
+    let was_connection_reset = detail.contains("Connection reset by peer");
+
+    if is_certificate_required {
+        return AppError::Connection(
+            "o servidor exige um certificado de cliente. Informe o certificado e a chave."
+                .to_string(),
+        );
+    }
+
+    if is_client_certificate_refused {
+        return AppError::Connection("o servidor recusou o certificado de cliente.".to_string());
+    }
+
+    if was_connection_reset {
+        return AppError::Connection(
+            "o servidor encerrou a conexão. Se ele exige TLS, ligue TLS / SSL.".to_string(),
+        );
+    }
 
     if is_plaintext_server {
         return AppError::Connection(
@@ -622,7 +856,7 @@ impl CassandraDriver {
     async fn rows(&self, cql: &str, values: &[&str]) -> Result<Vec<Row>, AppError> {
         let result = self
             .session
-            .query_unpaged(cql, values)
+            .query_unpaged(system_statement(cql), values)
             .await
             .map_err(query_error)?;
 
@@ -1027,7 +1261,7 @@ impl DatabaseDriver for CassandraDriver {
         let cql = format!("DESCRIBE {target} {}", qualified_name(schema, table));
         let result = self
             .session
-            .query_unpaged(cql, &[])
+            .query_unpaged(system_statement(cql), &[])
             .await
             .map_err(query_error)?;
         let (columns, rows) = read_rows(result)?;
@@ -1200,6 +1434,39 @@ mod tests {
     }
 
     #[test]
+    fn requires_client_certificate_and_key_together() {
+        let settings = CassandraSettings {
+            client_certificate_path: "client.pem".to_string(),
+            ..Default::default()
+        };
+
+        let result = tls_config(&settings, false);
+
+        assert!(matches!(result, Err(AppError::InvalidInput(_))));
+    }
+
+    #[test]
+    fn names_the_certificate_file_it_cannot_read() {
+        let settings = CassandraSettings {
+            ca_certificate_path: "missing-ca.pem".to_string(),
+            ..Default::default()
+        };
+
+        let message = tls_config(&settings, true).unwrap_err().to_string();
+
+        assert!(message.contains("missing-ca.pem"), "{message}");
+    }
+
+    #[test]
+    fn explains_tls_failures() {
+        let message = |detail: &str| connection_error(detail.to_string()).to_string();
+
+        assert!(message("fatal alert: CertificateRequired").contains("exige um certificado"));
+        assert!(message("fatal alert: UnknownCA").contains("recusou o certificado"));
+        assert!(message("InvalidContentType").contains("não usa TLS"));
+    }
+
+    #[test]
     fn allows_only_reads_on_read_only_statements() {
         assert!(is_read_only_statement("SELECT * FROM t"));
         assert!(is_read_only_statement(
@@ -1264,6 +1531,7 @@ mod integration_tests {
         ConnectionParams {
             engine: "cassandra".to_string(),
             ssh: SshSettings::default(),
+            cassandra: Default::default(),
             ssh_secret: String::new(),
             host: "localhost".to_string(),
             port: 9042,
