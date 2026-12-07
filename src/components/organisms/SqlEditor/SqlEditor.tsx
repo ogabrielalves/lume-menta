@@ -1,3 +1,4 @@
+import { useTranslation } from "@/hooks/useTranslation";
 import { useRef } from "react";
 import type { KeyboardEvent } from "react";
 import { HighlightedSql } from "../../molecules/HighlightedSql";
@@ -14,6 +15,7 @@ const MIN_LINE_COUNT = 5;
 const INDENT = "  ";
 
 export function SqlEditor({ value, onChange, onRun, onSave, onSelectionChange }: SqlEditorProps) {
+  const { t } = useTranslation();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const lineCount = Math.max(MIN_LINE_COUNT, value.split("\n").length);
 
@@ -70,7 +72,7 @@ export function SqlEditor({ value, onChange, onRun, onSave, onSelectionChange }:
         <textarea
           ref={textareaRef}
           value={value}
-          aria-label="Editor SQL"
+          aria-label={t("sqlEditor.label")}
           spellCheck={false}
           autoCapitalize="off"
           autoCorrect="off"

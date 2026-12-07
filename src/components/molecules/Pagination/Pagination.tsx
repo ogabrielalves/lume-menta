@@ -1,4 +1,5 @@
 import { Button } from "../../atoms/Button";
+import { useTranslation } from "@/hooks/useTranslation";
 import { Icon } from "../../particles/Icon";
 
 export type PaginationProps = {
@@ -22,35 +23,44 @@ export function Pagination({
   onNext,
   onLast,
 }: PaginationProps) {
+  const { t } = useTranslation();
   const hasTotal = totalPages !== undefined;
 
   return (
-    <nav aria-label="Paginação" className="flex items-center gap-2">
+    <nav aria-label={t("pagination.label")} className="flex items-center gap-2">
       <Button
         onClick={onPrevious}
         disabled={!hasPrevious || isDisabled}
-        aria-label="Página anterior"
+        aria-label={t("pagination.previousPage")}
       >
         <Icon name="back" size="sm" />
-        Anterior
+        {t("pagination.previous")}
       </Button>
       <span
         aria-live="polite"
         className="flex h-9 items-center gap-1.5 rounded-[7px] border border-line-strong bg-field px-3 font-mono text-xs text-muted"
       >
-        Página <strong className="font-semibold text-fg">{page}</strong>
+        {t("pagination.page")} <strong className="font-semibold text-fg">{page}</strong>
         {hasTotal && (
           <>
-            de <span className="text-fg-soft">{totalPages}</span>
+            {t("pagination.of")} <span className="text-fg-soft">{totalPages}</span>
           </>
         )}
       </span>
-      <Button onClick={onNext} disabled={!hasNext || isDisabled} aria-label="Próxima página">
-        Próxima
+      <Button
+        onClick={onNext}
+        disabled={!hasNext || isDisabled}
+        aria-label={t("pagination.nextPage")}
+      >
+        {t("pagination.next")}
         <Icon name="arrow" size="sm" />
       </Button>
-      <Button onClick={onLast} disabled={!hasNext || isDisabled} aria-label="Última página">
-        Última
+      <Button
+        onClick={onLast}
+        disabled={!hasNext || isDisabled}
+        aria-label={t("pagination.lastPage")}
+      >
+        {t("pagination.last")}
         <Icon name="updown" size="sm" />
       </Button>
     </nav>

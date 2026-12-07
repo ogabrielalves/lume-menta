@@ -1,4 +1,12 @@
-export const PRESET_TAGS = ["Produção", "Desenvolvimento"];
+import { translateDefault } from "./translate";
+import type { Translate } from "./translate";
+
+const PRODUCTION_TAGS = ["produção", "producao", "production"];
+const DEVELOPMENT_TAGS = ["desenvolvimento", "development"];
+
+export function getPresetTags(t: Translate = translateDefault): string[] {
+  return [t("tag.production"), t("tag.development")];
+}
 
 export type TagTone = "danger" | "sky" | "neutral";
 
@@ -23,8 +31,11 @@ export function removeTag(tags: string[], tag: string): string[] {
 export function getTagTone(tag: string): TagTone {
   const normalized = tag.toLowerCase();
 
-  if (normalized === "produção" || normalized === "producao") return "danger";
-  if (normalized === "desenvolvimento") return "sky";
+  const isProduction = PRODUCTION_TAGS.includes(normalized);
+  const isDevelopment = DEVELOPMENT_TAGS.includes(normalized);
+
+  if (isProduction) return "danger";
+  if (isDevelopment) return "sky";
 
   return "neutral";
 }

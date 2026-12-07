@@ -1,4 +1,5 @@
 import type { JsonValue } from "@/types/generated/serde_json/JsonValue";
+import { useTranslation } from "@/hooks/useTranslation";
 import { IconButton } from "../../atoms/IconButton";
 
 type JsonRecord = Record<string, JsonValue>;
@@ -55,27 +56,28 @@ function JsonObjectView({ record, hasComma = false, indentClass = "" }: JsonObje
 }
 
 export function JsonViewer({ rowLabel, data, onCopy, onClose }: JsonViewerProps) {
+  const { t } = useTranslation();
   const hasData = data !== null;
   const isList = Array.isArray(data);
 
   return (
     <aside
-      aria-label="Visualizador JSON"
+      aria-label={t("jsonViewer.label")}
       className="flex min-h-0 w-[364px] max-w-2/5 shrink-0 animate-slide-in flex-col border-l border-line bg-panel"
     >
       <div className="flex h-11 shrink-0 items-center gap-2 border-b border-line pr-2 pl-4">
         <h2 className="flex min-w-0 flex-1 items-center gap-1.5 text-3xs font-semibold tracking-caps text-muted uppercase">
           <span className="size-1 bg-accent-strong" />
-          {rowLabel ? `${rowLabel} em JSON` : "Nenhuma linha"}
+          {rowLabel ? t("jsonViewer.rowAsJson", { row: rowLabel }) : t("jsonViewer.noRow")}
         </h2>
         <IconButton
           icon="copy"
-          label="Copiar JSON"
+          label={t("jsonViewer.copy")}
           tone="muted"
           onClick={onCopy}
           disabled={!hasData}
         />
-        <IconButton icon="close" label="Fechar visualizador JSON" tone="muted" onClick={onClose} />
+        <IconButton icon="close" label={t("jsonViewer.close")} tone="muted" onClick={onClose} />
       </div>
 
       <div className="min-w-0 flex-1 overflow-auto p-4 font-mono text-xs leading-relaxed">
@@ -99,13 +101,12 @@ export function JsonViewer({ rowLabel, data, onCopy, onClose }: JsonViewerProps)
             )}
           </div>
         ) : (
-          <p className="font-sans text-sm text-muted">Execute uma consulta para ver registros.</p>
+          <p className="font-sans text-sm text-muted">{t("jsonViewer.empty")}</p>
         )}
       </div>
 
       <p className="border-t border-line px-4 py-3 text-xs leading-normal text-dim">
-        Clique no número de uma linha para ver o registro completo, ótimo para tabelas largas ou
-        dados aninhados.
+        {t("jsonViewer.hint")}
       </p>
     </aside>
   );

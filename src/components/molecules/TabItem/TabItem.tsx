@@ -1,3 +1,4 @@
+import { useTranslation } from "@/hooks/useTranslation";
 import { cx } from "@/utils/classNames";
 import { Icon } from "../../particles/Icon";
 import type { IconName } from "../../particles/Icon";
@@ -17,10 +18,11 @@ export function TabItem({
   icon,
   isActive,
   isDirty = false,
-  dirtyLabel = "Alterações não aplicadas",
+  dirtyLabel,
   onSelect,
   onClose,
 }: TabItemProps) {
+  const { t } = useTranslation();
   function handleMouseDown(button: number, preventDefault: () => void) {
     const isMiddleButton = button === 1;
 
@@ -56,15 +58,15 @@ export function TabItem({
         {isDirty && (
           <span
             role="img"
-            aria-label={dirtyLabel}
-            title={dirtyLabel}
+            aria-label={dirtyLabel ?? t("tab.dirty")}
+            title={dirtyLabel ?? t("tab.dirty")}
             className="size-1.5 rounded-full bg-warn"
           />
         )}
       </button>
       <button
         type="button"
-        aria-label={`Fechar ${title}`}
+        aria-label={t("tab.close", { title })}
         onClick={onClose}
         className="mr-2 ml-1 flex size-5 items-center justify-center rounded border-0 bg-transparent text-dim hover:bg-hover hover:text-fg"
       >

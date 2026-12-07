@@ -1,3 +1,4 @@
+import { useTranslation } from "@/hooks/useTranslation";
 import { cx } from "@/utils/classNames";
 import type { NotificationIcon, NotificationKind } from "@/types/notification";
 import { IconButton } from "../../atoms/IconButton";
@@ -66,6 +67,7 @@ export function NotificationCard({
   onAction,
   onDismiss,
 }: NotificationCardProps) {
+  const { t } = useTranslation();
   const isLoading = kind === "loading";
   const isError = kind === "error";
   const hasAction = actionLabel !== undefined;
@@ -113,7 +115,12 @@ export function NotificationCard({
         )}
 
         <span className="shrink-0">
-          <IconButton icon="close" label="Fechar notificação" tone="muted" onClick={onDismiss} />
+          <IconButton
+            icon="close"
+            label={t("notification.close")}
+            tone="muted"
+            onClick={onDismiss}
+          />
         </span>
 
         {hasProgressBar && (

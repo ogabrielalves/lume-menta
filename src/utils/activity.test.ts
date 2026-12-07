@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ActivityEvent } from "./activity";
+import { createTranslator } from "./translate";
 import {
   computeStats,
   formatCompactNumber,
@@ -99,5 +100,17 @@ describe("getRecentTables", () => {
     ];
 
     expect(getRecentTables(events, 4).map((item) => item.table)).toEqual(["users", "orders"]);
+  });
+});
+
+describe("activity labels in English", () => {
+  it("formats numbers, dates and greetings", () => {
+    const t = createTranslator("en");
+
+    expect(formatCompactNumber(1_200, t)).toBe("1.2K");
+    expect(formatCompactNumber(8_400_000, t)).toBe("8.4M");
+    expect(formatEventTime(NOW - 3 * 24 * HOUR, NOW, t)).toBe("Wed");
+    expect(formatEventTime(NOW - 30 * 24 * HOUR, NOW, t)).toBe("11/05");
+    expect(getGreeting(new Date(2026, 0, 1, 8).getTime(), t)).toBe("Good morning.");
   });
 });

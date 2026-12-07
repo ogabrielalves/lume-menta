@@ -1,3 +1,4 @@
+import { useTranslation } from "@/hooks/useTranslation";
 import { useEscapeKey } from "@/hooks/useEscapeKey";
 import { cx } from "@/utils/classNames";
 import { Icon } from "../../particles/Icon";
@@ -38,6 +39,7 @@ function estimateHeight(entries: ContextMenuEntry[]): number {
 }
 
 export function ContextMenu({ title, x, y, entries, onSelect, onClose }: ContextMenuProps) {
+  const { t } = useTranslation();
   useEscapeKey(onClose);
 
   const maxTop = window.innerHeight - estimateHeight(entries) - VIEWPORT_MARGIN;
@@ -49,7 +51,7 @@ export function ContextMenu({ title, x, y, entries, onSelect, onClose }: Context
     <>
       <button
         type="button"
-        aria-label="Fechar menu"
+        aria-label={t("contextMenu.close")}
         tabIndex={-1}
         onClick={onClose}
         onContextMenu={(event) => {

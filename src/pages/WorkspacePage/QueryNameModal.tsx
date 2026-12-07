@@ -3,6 +3,7 @@ import { Button } from "@/components/atoms/Button";
 import { Input } from "@/components/atoms/Input";
 import { FormField } from "@/components/molecules/FormField";
 import { Modal } from "@/components/organisms/Modal";
+import { useTranslation } from "@/hooks/useTranslation";
 
 type QueryNameModalProps = {
   title: string;
@@ -19,6 +20,7 @@ export function QueryNameModal({
   onConfirm,
   onCancel,
 }: QueryNameModalProps) {
+  const { t } = useTranslation();
   const [name, setName] = useState(initialName);
 
   const trimmedName = name.trim();
@@ -36,14 +38,14 @@ export function QueryNameModal({
       onClose={onCancel}
       actions={
         <>
-          <Button onClick={onCancel}>Cancelar</Button>
+          <Button onClick={onCancel}>{t("common.cancel")}</Button>
           <Button variant="primary" disabled={!hasName} onClick={() => onConfirm(trimmedName)}>
             {confirmLabel}
           </Button>
         </>
       }
     >
-      <FormField label="Nome da consulta" htmlFor="query-name">
+      <FormField label={t("queryName.label")} htmlFor="query-name">
         <Input
           id="query-name"
           value={name}

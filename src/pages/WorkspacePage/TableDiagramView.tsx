@@ -8,6 +8,7 @@ import { SearchInput } from "@/components/molecules/SearchInput";
 import { useAsyncData } from "@/hooks/useAsyncData";
 import * as schemaService from "@/services/schemaService";
 import { useSqlContext } from "@/hooks/useSqlContext";
+import { useTranslation } from "@/hooks/useTranslation";
 import { layoutDiagram } from "@/utils/diagramLayout";
 
 type TableDiagramViewProps = {
@@ -28,6 +29,7 @@ function roundZoom(value: number): number {
 
 export function TableDiagramView({ sessionId, table, allTables, onBack }: TableDiagramViewProps) {
   const { schema } = useSqlContext();
+  const { t } = useTranslation();
   const [focusTable, setFocusTable] = useState(table);
   const [zoom, setZoom] = useState(1);
   const [search, setSearch] = useState("");
@@ -66,7 +68,7 @@ export function TableDiagramView({ sessionId, table, allTables, onBack }: TableD
           <ErrorMessage message={error} />
         </div>
       );
-    if (!layout) return <EmptyState message="Sem dados para o diagrama." />;
+    if (!layout) return <EmptyState message={t("diagram.noData")} />;
 
     return (
       <EntityDiagram
@@ -81,11 +83,11 @@ export function TableDiagramView({ sessionId, table, allTables, onBack }: TableD
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <header className="flex flex-wrap items-center gap-3 border-b border-line bg-panel px-5 py-3">
-        <IconButton icon="back" label="Voltar para os dados" onClick={onBack} />
+        <IconButton icon="back" label={t("structure.backToData")} onClick={onBack} />
         <div className="flex flex-col gap-0.5">
           <span className="flex items-center gap-1.5 text-3xs font-semibold tracking-caps text-muted uppercase">
             <span className="size-1 bg-accent-strong" />
-            Diagrama ER
+            {t("structure.erDiagram")}
           </span>
           <h1 className="text-lg leading-tight font-bold tracking-tight">{focusTable}</h1>
         </div>
@@ -98,8 +100,8 @@ export function TableDiagramView({ sessionId, table, allTables, onBack }: TableD
           }}
         >
           <SearchInput
-            label="Buscar tabela no diagrama"
-            placeholder="Buscar tabela"
+            label={t("diagram.searchLabel")}
+            placeholder={t("diagram.searchPlaceholder")}
             value={search}
             onChange={setSearch}
             list="diagram-tables"
@@ -115,20 +117,18 @@ export function TableDiagramView({ sessionId, table, allTables, onBack }: TableD
       <div className="relative min-h-0 flex-1 overflow-auto bg-app bg-dotgrid">
         {renderCanvas()}
         {hasNoRelations && (
-          <p className="absolute bottom-6 left-6 text-sm text-muted">
-            Esta tabela não tem relações (chaves estrangeiras).
-          </p>
+          <p className="absolute bottom-6 left-6 text-sm text-muted">{t("diagram.noRelations")}</p>
         )}
       </div>
 
       <div
         role="group"
-        aria-label="Zoom do diagrama"
+        aria-label={t("diagram.zoom")}
         className="absolute right-6 bottom-6 z-5 flex flex-col overflow-hidden rounded-lg border border-line-strong bg-card"
       >
         <button
           type="button"
-          aria-label="Aumentar zoom"
+          aria-label={t("diagram.zoomIn")}
           className={`size-11 border-0 bg-transparent hover:bg-chip ${ZOOM_BUTTON}`}
           onClick={() => setZoom((current) => Math.min(MAX_ZOOM, roundZoom(current + ZOOM_STEP)))}
         >
@@ -136,7 +136,7 @@ export function TableDiagramView({ sessionId, table, allTables, onBack }: TableD
         </button>
         <button
           type="button"
-          aria-label="Diminuir zoom"
+          aria-label={t("diagram.zoomOut")}
           className={`size-11 border-0 border-t border-line-strong bg-transparent hover:bg-chip ${ZOOM_BUTTON}`}
           onClick={() => setZoom((current) => Math.max(MIN_ZOOM, roundZoom(current - ZOOM_STEP)))}
         >
@@ -144,7 +144,7 @@ export function TableDiagramView({ sessionId, table, allTables, onBack }: TableD
         </button>
         <button
           type="button"
-          aria-label="Ajustar à tela"
+          aria-label={t("diagram.fit")}
           className="flex size-11 items-center justify-center border-0 border-t border-line-strong bg-transparent text-accent-strong hover:bg-chip"
           onClick={() => setZoom(1)}
         >

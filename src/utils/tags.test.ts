@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { addTag, getTagTone, normalizeTag, removeTag } from "./tags";
+import { addTag, getPresetTags, getTagTone, normalizeTag, removeTag } from "./tags";
+import { createTranslator } from "./translate";
 
 describe("tags", () => {
   it("normalizes spaces", () => {
@@ -20,5 +21,14 @@ describe("tags", () => {
     expect(getTagTone("Produção")).toBe("danger");
     expect(getTagTone("Desenvolvimento")).toBe("sky");
     expect(getTagTone("Outra")).toBe("neutral");
+  });
+});
+
+describe("preset tags", () => {
+  it("follow the language and keep their tone", () => {
+    const presets = getPresetTags(createTranslator("en"));
+
+    expect(presets).toEqual(["Production", "Development"]);
+    expect(presets.map(getTagTone)).toEqual(["danger", "sky"]);
   });
 });

@@ -5,6 +5,7 @@ import { Icon } from "@/components/particles/Icon";
 import type { IconName } from "@/components/particles/Icon";
 import type { ObjectKind } from "@/types/generated/ObjectKind";
 import { cx } from "@/utils/classNames";
+import { useTranslation } from "@/hooks/useTranslation";
 import { TableColumnsList } from "./TableColumnsList";
 
 const KIND_ICONS: Record<ObjectKind, IconName> = {
@@ -38,6 +39,7 @@ export function TableListItem({
   onOpen,
   onOpenMenu,
 }: TableListItemProps) {
+  const { t } = useTranslation();
   const [isExpanded, setIsExpanded] = useState(false);
   const isRoutine = kind === "function" || kind === "trigger";
 
@@ -70,7 +72,9 @@ export function TableListItem({
         <button
           type="button"
           aria-expanded={isExpanded}
-          aria-label={isExpanded ? `Recolher colunas de ${name}` : `Expandir colunas de ${name}`}
+          aria-label={
+            isExpanded ? t("tableList.collapse", { name }) : t("tableList.expand", { name })
+          }
           onClick={() => setIsExpanded((current) => !current)}
           className="flex h-full w-7 shrink-0 items-center justify-center border-0 bg-transparent text-dim hover:text-fg"
         >
@@ -100,7 +104,7 @@ export function TableListItem({
         >
           <IconButton
             icon="dots"
-            label={`Opções de ${name}`}
+            label={t("common.optionsFor", { name })}
             tone="muted"
             aria-haspopup="menu"
             onClick={(event) => onOpenMenu(event, name)}

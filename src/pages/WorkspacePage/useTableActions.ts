@@ -6,6 +6,7 @@ import { getErrorMessage } from "@/services/tauri";
 import { useTabStore } from "@/stores/tabStore";
 import { useNotifications } from "@/hooks/useNotifications";
 import { useSqlContext } from "@/hooks/useSqlContext";
+import { useTranslation } from "@/hooks/useTranslation";
 import { downloadTextFile, toCsv } from "@/utils/export";
 import { duplicateTableSql, formatSql, quoteIdentifier, viewDefinitionSql } from "@/utils/sql";
 import type { TableMenuAction } from "./tableMenu";
@@ -25,6 +26,7 @@ export function useTableActions(
   const { openTable, openQuery, renameTable, removeTable } = useTabStore();
   const { schema, engine } = useSqlContext();
   const notifications = useNotifications();
+  const { t } = useTranslation();
   const copyToClipboard = useCopyToClipboard();
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const [isActing, setIsActing] = useState(false);
@@ -48,7 +50,10 @@ export function useTableActions(
       0,
     );
     downloadTextFile(`${table}.csv`, toCsv(result.columns, result.rows), "text/csv;charset=utf-8");
-    notifications.success("Exportado", `${result.rows.length} linhas salvas em ${table}.csv.`);
+    notifications.success(
+      t("tableActions.exported"),
+      t("tableActions.exportedMessage", { count: result.rows.length, file: `${table}.csv` }),
+    );
   }
 
   async function openViewDefinition(view: string) {
@@ -57,7 +62,10 @@ export function useTableActions(
     const hasDefinition = typeof definition === "string";
 
     if (!hasDefinition) {
-      notifications.error("Definição não encontrada", `Não foi possível ler a view ${view}.`);
+      notifications.error(
+        t("tableActions.definitionMissing"),
+        t("tableActions.definitionMissingMessage", { name: view }),
+      );
       return;
     }
 
@@ -65,12 +73,15 @@ export function useTableActions(
   }
 
   async function duplicateTable(table: string) {
-    const copyName = `${table}_copia`;
+    const copyName = `${table}${t("tableActions.copySuffix")}`;
     for (const statement of duplicateTableSql(schema, table, copyName, engine)) {
       await runStatement(statement);
     }
     reloadTables();
-    notifications.success("Tabela duplicada", `Criada ${copyName}.`);
+    notifications.success(
+      t("tableActions.duplicated"),
+      t("tableActions.duplicatedMessage", { name: copyName }),
+    );
   }
 
   async function handleMenuSelect(action: TableMenuAction, table: string) {
@@ -84,7 +95,7 @@ export function useTableActions(
         case "export":
           return await exportTable(table);
         case "copy":
-          return await copyToClipboard(table, "Nome copiado.");
+          return await copyToClipboard(table, t("tableActions.nameCopied"));
         case "hide":
           return onHide(table);
         case "create":
@@ -101,7 +112,7 @@ export function useTableActions(
           return setPendingAction({ kind: action, table });
       }
     } catch (error) {
-      notifications.error("Ação não concluída", getErrorMessage(error));
+      notifications.error(t("tableActions.failed"), getErrorMessage(error));
     }
   }
 
@@ -113,14 +124,20 @@ export function useTableActions(
         `ALTER TABLE ${qualifiedName(table)} RENAME TO ${quoteIdentifier(newName, engine)}`,
       );
       renameTable(table, newName);
-      notifications.success("Tabela renomeada", `${table} agora é ${newName}.`);
+      notifications.success(
+        t("tableActions.renamed"),
+        t("tableActions.renamedMessage", { table, newName }),
+      );
     } else if (kind === "truncate") {
       await runStatement(`TRUNCATE TABLE ${qualifiedName(table)}`);
-      notifications.success("Tabela esvaziada", `Todas as linhas de ${table} foram apagadas.`);
+      notifications.success(
+        t("tableActions.truncated"),
+        t("tableActions.truncatedMessage", { table }),
+      );
     } else {
       await runStatement(`DROP TABLE ${qualifiedName(table)}`);
       removeTable(table);
-      notifications.success("Tabela excluída", `${table} foi removida.`);
+      notifications.success(t("tableActions.dropped"), t("tableActions.droppedMessage", { table }));
     }
   }
 
@@ -144,7 +161,7 @@ export function useTableActions(
       setPendingAction(null);
       reloadTables();
     } catch (error) {
-      notifications.error("Ação não concluída", getErrorMessage(error));
+      notifications.error(t("tableActions.failed"), getErrorMessage(error));
     } finally {
       setIsActing(false);
     }

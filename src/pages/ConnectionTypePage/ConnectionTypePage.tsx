@@ -4,6 +4,7 @@ import { SearchInput } from "@/components/molecules/SearchInput";
 import { Dialog } from "@/components/organisms/Dialog";
 import { DatabaseIcon } from "@/components/particles/DatabaseIcon";
 import { Icon } from "@/components/particles/Icon";
+import { useTranslation } from "@/hooks/useTranslation";
 import { useNavigationStore } from "@/stores/navigationStore";
 import { cx } from "@/utils/classNames";
 import { DEFAULT_ENGINE, ENGINES, getEngineInfo, isEngineAvailable } from "@/utils/engines";
@@ -25,6 +26,7 @@ function DetailStat({ label, value }: DetailStatProps) {
 
 export function ConnectionTypePage() {
   const goTo = useNavigationStore((state) => state.goTo);
+  const { t } = useTranslation();
   const [selectedEngine, setSelectedEngine] = useState<DatabaseEngine>(DEFAULT_ENGINE);
   const [query, setQuery] = useState("");
 
@@ -33,11 +35,11 @@ export function ConnectionTypePage() {
   const hasNoResults = visibleTypes.length === 0;
   const selected = getEngineInfo(selectedEngine);
   const isSelectedAvailable = isEngineAvailable(selected.engine);
-  const portLabel = selected.isFileBased ? "arquivo" : String(selected.defaultPort);
-  const statusLabel = isSelectedAvailable ? "disponível" : "em breve";
+  const portLabel = selected.isFileBased ? t("engineType.file") : String(selected.defaultPort);
+  const statusLabel = isSelectedAvailable ? t("engineType.available") : t("engineType.comingSoon");
   const driverNote = isSelectedAvailable
-    ? `O driver ${selected.driver} já vem instalado com o Lume Menta.`
-    : `O driver de ${selected.name} ainda não está disponível. Você já pode cadastrar a conexão.`;
+    ? t("engineType.driverInstalled", { driver: selected.driver })
+    : t("engineType.driverUnavailable", { name: selected.name });
 
   function handleCancel() {
     goTo({ name: "connections" });
@@ -49,24 +51,24 @@ export function ConnectionTypePage() {
 
   return (
     <Dialog
-      eyebrow="Passo 1 de 2"
-      title="Escolha o motor do banco"
-      description="A escolha define os campos do próximo passo e pode ser trocada depois."
+      eyebrow={t("engineType.step")}
+      title={t("engineType.title")}
+      description={t("engineType.description")}
       width="md"
       onClose={handleCancel}
       headerExtra={
-        <span className="pt-1 font-mono text-xs text-dim">{ENGINES.length} motores</span>
+        <span className="pt-1 font-mono text-xs text-dim">
+          {t("engineType.count", { count: ENGINES.length })}
+        </span>
       }
       footer={
         <>
-          <span className="flex-1 text-xs text-muted">
-            Navegue com o mouse e confirme em Configurar conexão.
-          </span>
+          <span className="flex-1 text-xs text-muted">{t("engineType.footerHint")}</span>
           <Button variant="secondary" onClick={handleCancel}>
-            Cancelar
+            {t("common.cancel")}
           </Button>
           <Button variant="primary" size="lg" onClick={handleContinue}>
-            Configurar conexão
+            {t("engineType.configure")}
             <Icon name="arrow" />
           </Button>
         </>
@@ -74,10 +76,10 @@ export function ConnectionTypePage() {
     >
       <div className="grid min-h-[380px] grid-cols-[minmax(0,320px)_minmax(0,1fr)] gap-5 p-6">
         <div className="flex min-h-0 flex-col gap-3">
-          <SearchInput label="Buscar motor" value={query} onChange={setQuery} />
+          <SearchInput label={t("engineType.search")} value={query} onChange={setQuery} />
           <div
             role="listbox"
-            aria-label="Motores de banco"
+            aria-label={t("engineType.list")}
             className="flex flex-1 flex-col gap-0.5 overflow-auto rounded-lg border border-line bg-field p-1"
           >
             {visibleTypes.map((type) => {
@@ -101,16 +103,16 @@ export function ConnectionTypePage() {
                   </span>
                   <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                     <span className="text-[13px] font-semibold">{type.name}</span>
-                    <span className="text-2xs text-dim">{type.category}</span>
+                    <span className="text-2xs text-dim">{t(type.category)}</span>
                   </span>
                   <span className="font-mono text-2xs text-dim">
-                    {type.isFileBased ? "arquivo" : type.defaultPort}
+                    {type.isFileBased ? t("engineType.file") : type.defaultPort}
                   </span>
                 </button>
               );
             })}
             {hasNoResults && (
-              <p className="px-3 py-2 text-xs text-muted">Nenhum motor com esse nome.</p>
+              <p className="px-3 py-2 text-xs text-muted">{t("engineType.noResults")}</p>
             )}
           </div>
         </div>
@@ -124,13 +126,13 @@ export function ConnectionTypePage() {
               <span className="text-[32px] leading-none font-bold tracking-tighter">
                 {selected.name}
               </span>
-              <span className="text-xs text-muted">{selected.category}</span>
+              <span className="text-xs text-muted">{t(selected.category)}</span>
             </div>
           </div>
           <div className="flex rounded-lg border border-line bg-field">
-            <DetailStat label="Porta padrão" value={portLabel} />
+            <DetailStat label={t("engineType.defaultPort")} value={portLabel} />
             <DetailStat label="Driver" value={selected.driver} />
-            <DetailStat label="Status" value={statusLabel} />
+            <DetailStat label={t("engineType.status")} value={statusLabel} />
           </div>
           <div className="flex-1" />
           <p className="flex items-center gap-2 border-t border-line pt-4 text-xs text-muted">

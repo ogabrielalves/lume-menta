@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatBytes, formatConnectionAddress, formatTimeAgo } from "./format";
+import { createTranslator } from "./translate";
 
 const NOW_IN_MS = 1_700_000_000_000;
 const NOW_IN_SECONDS = NOW_IN_MS / 1000;
@@ -45,5 +46,15 @@ describe("formatBytes", () => {
 
   it("returns a dash when unknown", () => {
     expect(formatBytes(null)).toBe("—");
+  });
+});
+
+describe("formatTimeAgo in English", () => {
+  it("describes elapsed time with English units", () => {
+    const t = createTranslator("en");
+
+    expect(formatTimeAgo(null, NOW_IN_MS, t)).toBe("never");
+    expect(formatTimeAgo(NOW_IN_SECONDS - 60, NOW_IN_MS, t)).toBe("1 minute ago");
+    expect(formatTimeAgo(NOW_IN_SECONDS - 2 * 86400, NOW_IN_MS, t)).toBe("2 days ago");
   });
 });

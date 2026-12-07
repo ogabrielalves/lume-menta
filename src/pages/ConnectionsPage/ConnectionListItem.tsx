@@ -6,6 +6,7 @@ import { Icon } from "@/components/particles/Icon";
 import { isDatabaseEngine } from "@/utils/engines";
 import type { SavedConnection } from "@/types/generated/SavedConnection";
 import { getTagTone } from "@/utils/tags";
+import { useTranslation } from "@/hooks/useTranslation";
 import { formatBytes, formatConnectionAddress, formatTimeAgo } from "@/utils/format";
 
 type ConnectionListItemProps = {
@@ -23,6 +24,7 @@ export function ConnectionListItem({
   onOpen,
   onEdit,
 }: ConnectionListItemProps) {
+  const { t } = useTranslation();
   const engineIcon = isDatabaseEngine(connection.engine) ? (
     <DatabaseIcon engine={connection.engine} size={20} />
   ) : (
@@ -65,7 +67,7 @@ export function ConnectionListItem({
         </span>
         <span className="flex-1" />
         <span className="shrink-0 font-mono text-[11.5px] whitespace-nowrap text-dim">
-          {formatTimeAgo(connection.lastUsedAt)}
+          {formatTimeAgo(connection.lastUsedAt, Date.now(), t)}
         </span>
         <span className="flex shrink-0 -translate-x-[5px] items-center text-accent-strong opacity-0 transition-[opacity,transform] group-focus-within:translate-x-0 group-focus-within:opacity-100 group-hover:translate-x-0 group-hover:opacity-100">
           <Icon name="next" />
@@ -74,7 +76,7 @@ export function ConnectionListItem({
       <span className="pr-3 opacity-0 transition-opacity group-focus-within:opacity-100 group-hover:opacity-100">
         <IconButton
           icon="pencil"
-          label={`Editar ${connection.name}`}
+          label={t("connections.edit", { name: connection.name })}
           tone="muted"
           iconSize="md"
           onClick={() => onEdit(connection)}

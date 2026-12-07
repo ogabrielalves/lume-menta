@@ -10,6 +10,7 @@ import { Modal } from "@/components/organisms/Modal";
 import { Dialog } from "@/components/organisms/Dialog";
 import { useNotifications } from "@/hooks/useNotifications";
 import { useSessionStarter } from "@/hooks/useSessionStarter";
+import { useTranslation } from "@/hooks/useTranslation";
 import * as connectionService from "@/services/connectionService";
 import { getErrorMessage } from "@/services/tauri";
 import { useConnectionStore } from "@/stores/connectionStore";
@@ -73,6 +74,7 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
   const isFileBased = engineInfo.isFileBased;
   const goTo = useNavigationStore((state) => state.goTo);
   const notifications = useNotifications();
+  const { t } = useTranslation();
   const { saveConnection, removeConnection } = useConnectionStore();
   const startSession = useSessionStarter();
   const [isSaved, setIsSaved] = useState(editing !== null);
@@ -87,9 +89,9 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
   const canSubmit = hasTarget && !isBusy;
   const savedConnectionId = isSaved ? id : null;
   const hasStoredPassword = isSaved && values.shouldSavePassword;
-  const passwordPlaceholder = hasStoredPassword ? "•••••••• (salva)" : "••••••••";
+  const passwordPlaceholder = hasStoredPassword ? t("connectionForm.passwordSaved") : "••••••••";
   const hasStoredSshSecret = isSaved && values.shouldSavePassword;
-  const eyebrow = editing ? "Editar conexão" : "Passo 2 de 2";
+  const eyebrow = editing ? t("connectionForm.editEyebrow") : t("connectionForm.step");
   const connectionString = buildConnectionString(engine, values);
 
   function goBack() {
@@ -101,9 +103,11 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
 
     try {
       const version = await connectionService.testConnection(toParams(), savedConnectionId);
-      notifications.success("Conexão bem-sucedida", version.split(" on ")[0], { icon: "plug" });
+      notifications.success(t("connectionForm.testSucceeded"), version.split(" on ")[0], {
+        icon: "plug",
+      });
     } catch (caught) {
-      notifications.error("Falha na conexão", getErrorMessage(caught));
+      notifications.error(t("connections.connectionFailed"), getErrorMessage(caught));
     } finally {
       setBusyAction(null);
     }
@@ -113,7 +117,7 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
     const hasName = values.name.trim().length > 0;
 
     if (!hasName) {
-      notifications.warning("Nome obrigatório", "Dê um nome à conexão para salvar.");
+      notifications.warning(t("connectionForm.nameRequired"), t("connectionForm.nameRequiredHint"));
       document.getElementById("connection-name")?.focus();
       return false;
     }
@@ -123,7 +127,7 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
       setIsSaved(true);
       return true;
     } catch (caught) {
-      notifications.error("Não foi possível salvar", getErrorMessage(caught));
+      notifications.error(t("connectionForm.saveFailed"), getErrorMessage(caught));
       return false;
     }
   }
@@ -134,7 +138,10 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
     const wasSaved = await persist();
 
     if (wasSaved) {
-      notifications.success("Salvo", `Conexão “${values.name.trim()}” guardada.`);
+      notifications.success(
+        t("connectionForm.saved"),
+        t("connectionForm.savedMessage", { name: values.name.trim() }),
+      );
     }
 
     setBusyAction(null);
@@ -160,12 +167,12 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
       const connection = toSavedConnection();
       startSession(sessionId, connection);
       notifications.success(
-        "Conectado",
+        t("connections.connected"),
         `${connection.name} · ${connection.host}:${connection.port}`,
         { icon: "plug" },
       );
     } catch (caught) {
-      notifications.error("Falha na conexão", getErrorMessage(caught));
+      notifications.error(t("connections.connectionFailed"), getErrorMessage(caught));
       setBusyAction(null);
     }
   }
@@ -175,7 +182,7 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
       await removeConnection(id);
       goBack();
     } catch (caught) {
-      notifications.error("Não foi possível excluir", getErrorMessage(caught));
+      notifications.error(t("connectionForm.deleteFailed"), getErrorMessage(caught));
     }
   }
 
@@ -188,29 +195,27 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
       {isSaved && (
         <Button variant="dangerOutline" onClick={() => setIsDeleteOpen(true)}>
           <Icon name="trash" />
-          Excluir
+          {t("connectionForm.delete")}
         </Button>
       )}
       <span className="flex min-w-0 flex-1 items-center gap-2 text-xs text-muted">
         <Icon name="lock" />
-        <span className="truncate">
-          A senha vai para o cofre do sistema operacional, não para o arquivo de configuração.
-        </span>
+        <span className="truncate">{t("connectionForm.passwordVaultNote")}</span>
       </span>
-      <Button onClick={goBack}>Cancelar</Button>
+      <Button onClick={goBack}>{t("common.cancel")}</Button>
       <Button
         isLoading={busyAction === "save"}
         disabled={!canSubmit}
         onClick={() => void handleSave()}
       >
-        Salvar sem conectar
+        {t("connectionForm.saveWithoutConnecting")}
       </Button>
       <Button
         isLoading={busyAction === "connect"}
         disabled={!canSubmit}
         onClick={() => void handleConnect(false)}
       >
-        Conectar
+        {t("connectionForm.connect")}
       </Button>
       <Button
         variant="primary"
@@ -219,7 +224,7 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
         disabled={!canSubmit}
         onClick={() => void handleConnect(true)}
       >
-        Conectar e salvar
+        {t("connectionForm.connectAndSave")}
         <Icon name="arrow" />
       </Button>
     </>
@@ -229,8 +234,8 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
     <>
       <Dialog
         eyebrow={eyebrow}
-        title="Configurar a conexão"
-        description="As credenciais ficam no cofre do sistema. Nada é enviado para a nuvem."
+        title={t("connectionForm.title")}
+        description={t("connectionForm.description")}
         width="lg"
         onClose={goBack}
         footer={footer}
@@ -243,23 +248,23 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
           }}
         >
           <div className="flex min-w-0 flex-col gap-4">
-            <Section icon="server" title="Servidor">
-              <FormField label="Nome da conexão" htmlFor="connection-name">
+            <Section icon="server" title={t("connectionForm.server")}>
+              <FormField label={t("connectionForm.name")} htmlFor="connection-name">
                 <Input
                   id="connection-name"
                   autoComplete="off"
-                  placeholder="Ex.: Produção"
+                  placeholder={t("connectionForm.namePlaceholder")}
                   value={values.name}
                   onChange={(event) => setValue("name", event.target.value)}
                 />
               </FormField>
               {isFileBased ? (
-                <FormField label="Caminho do arquivo SQLite" htmlFor="database">
+                <FormField label={t("connectionForm.sqlitePath")} htmlFor="database">
                   <Input
                     id="database"
                     isMono
                     autoComplete="off"
-                    placeholder="C:\dados\meu-banco.sqlite"
+                    placeholder={t("connectionForm.sqlitePathPlaceholder")}
                     value={values.database}
                     onChange={(event) => setValue("database", event.target.value)}
                   />
@@ -276,7 +281,7 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
                         onChange={(event) => setValue("host", event.target.value)}
                       />
                     </FormField>
-                    <FormField label="Porta" htmlFor="port">
+                    <FormField label={t("connectionForm.port")} htmlFor="port">
                       <Input
                         id="port"
                         isMono
@@ -288,12 +293,12 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
                       />
                     </FormField>
                   </div>
-                  <FormField label="Banco" htmlFor="database">
+                  <FormField label={t("connectionForm.database")} htmlFor="database">
                     <Input
                       id="database"
                       isMono
                       autoComplete="off"
-                      placeholder="nome_do_banco"
+                      placeholder={t("connectionForm.databasePlaceholder")}
                       value={values.database}
                       onChange={(event) => setValue("database", event.target.value)}
                     />
@@ -303,8 +308,8 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
             </Section>
 
             {!isFileBased && (
-              <Section icon="key" title="Credenciais">
-                <FormField label="Usuário" htmlFor="user">
+              <Section icon="key" title={t("connectionForm.credentials")}>
+                <FormField label={t("connectionForm.user")} htmlFor="user">
                   <Input
                     id="user"
                     isMono
@@ -314,7 +319,7 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
                     onChange={(event) => setValue("user", event.target.value)}
                   />
                 </FormField>
-                <FormField label="Senha" htmlFor="password">
+                <FormField label={t("connectionForm.password")} htmlFor="password">
                   <div className="flex items-center rounded-[7px] border border-line-strong bg-field focus-within:border-accent-strong">
                     <input
                       id="password"
@@ -327,7 +332,7 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
                     />
                     <IconButton
                       icon={isPasswordVisible ? "eyeOff" : "eye"}
-                      label="Mostrar ou ocultar senha"
+                      label={t("connectionForm.togglePassword")}
                       tone="muted"
                       onClick={() => setIsPasswordVisible(!isPasswordVisible)}
                     />
@@ -336,14 +341,14 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
               </Section>
             )}
 
-            <Section icon="pencil" title="Preferências">
+            <Section icon="pencil" title={t("connectionForm.preferences")}>
               <div className="flex flex-col gap-1.5">
                 <span className="text-3xs font-semibold tracking-caps text-muted uppercase">
-                  Cor de identificação
+                  {t("connectionForm.color")}
                 </span>
                 <ColorPicker
-                  label="Cor de identificação"
-                  colors={CONNECTION_COLORS}
+                  label={t("connectionForm.color")}
+                  colors={CONNECTION_COLORS.map((color) => ({ ...color, label: t(color.label) }))}
                   value={values.color}
                   onChange={(color) => setValue("color", color)}
                 />
@@ -354,10 +359,8 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
                 onChange={(isChecked) => setValue("shouldSavePassword", isChecked)}
               >
                 <span className="flex flex-col gap-0.5">
-                  <span>Salvar senha neste computador</span>
-                  <span className="text-xs text-muted">
-                    Guardada no cofre de credenciais do sistema.
-                  </span>
+                  <span>{t("connectionForm.savePassword")}</span>
+                  <span className="text-xs text-muted">{t("connectionForm.savePasswordHint")}</span>
                 </span>
               </Checkbox>
               <Checkbox
@@ -365,8 +368,8 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
                 onChange={(isChecked) => setValue("isReadOnly", isChecked)}
               >
                 <span className="flex flex-col gap-0.5">
-                  <span>Modo somente leitura</span>
-                  <span className="text-xs text-muted">Bloqueia comandos que alteram dados.</span>
+                  <span>{t("connectionForm.readOnly")}</span>
+                  <span className="text-xs text-muted">{t("connectionForm.readOnlyHint")}</span>
                 </span>
               </Checkbox>
             </Section>
@@ -387,12 +390,12 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
                   onClick={() => goTo({ name: "connectionType" })}
                   className="border-0 bg-transparent text-xs font-semibold text-accent-strong"
                 >
-                  trocar
+                  {t("connectionForm.change")}
                 </button>
               </div>
               <div className="flex flex-col gap-1.5">
                 <span className="text-3xs font-semibold tracking-caps text-muted uppercase">
-                  String de conexão
+                  {t("importUrl.label")}
                 </span>
                 <code className="rounded-lg border border-line bg-editor px-3 py-2.5 font-mono text-xs leading-normal break-all text-fg-soft">
                   {connectionString}
@@ -406,7 +409,7 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
                 onClick={handleTest}
               >
                 <Icon name="bolt" />
-                Testar conexão
+                {t("connectionForm.test")}
               </Button>
             </section>
 
@@ -414,13 +417,13 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
               <>
                 <h2 className="flex items-center gap-2 text-3xs font-semibold tracking-caps text-muted uppercase">
                   <Icon name="lock" />
-                  Segurança e rede
+                  {t("connectionForm.security")}
                 </h2>
                 <ToggleCard
                   id="ssl-title"
                   icon="lock"
                   title="TLS / SSL"
-                  description="Criptografa o tráfego entre o app e o servidor."
+                  description={t("connectionForm.sslDescription")}
                   isOn={values.isSslEnabled}
                   onToggle={() => setValue("isSslEnabled", !values.isSslEnabled)}
                 >
@@ -428,14 +431,14 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
                     isChecked={values.shouldRejectUnauthorized}
                     onChange={(isChecked) => setValue("shouldRejectUnauthorized", isChecked)}
                   >
-                    Rejeitar certificados não autorizados
+                    {t("connectionForm.rejectUnauthorized")}
                   </Checkbox>
                 </ToggleCard>
                 <ToggleCard
                   id="ssh-title"
                   icon="tunnel"
-                  title="Túnel SSH"
-                  description="Conecta através de um bastião."
+                  title={t("connectionForm.sshTunnel")}
+                  description={t("connectionForm.sshDescription")}
                   isOn={values.isSshEnabled}
                   onToggle={() => setValue("isSshEnabled", !values.isSshEnabled)}
                 >
@@ -454,20 +457,19 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
 
       {isDeleteOpen && (
         <Modal
-          title="Excluir conexão?"
+          title={t("connectionForm.deleteTitle")}
           onClose={() => setIsDeleteOpen(false)}
           actions={
             <>
-              <Button onClick={() => setIsDeleteOpen(false)}>Cancelar</Button>
+              <Button onClick={() => setIsDeleteOpen(false)}>{t("common.cancel")}</Button>
               <Button variant="danger" onClick={handleDelete}>
-                Excluir
+                {t("connectionForm.delete")}
               </Button>
             </>
           }
         >
           <p className="leading-normal text-muted">
-            “{values.name || values.host}” e a senha guardada no sistema serão removidas. O banco em
-            si não é afetado.
+            {t("connectionForm.deleteMessage", { name: values.name || values.host })}
           </p>
         </Modal>
       )}

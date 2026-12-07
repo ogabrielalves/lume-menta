@@ -14,6 +14,8 @@ import { Sidebar } from "@/components/organisms/Sidebar";
 import { TabBar } from "@/components/organisms/TabBar";
 import { AppFrame } from "@/pages/AppFrame";
 import { useNotifications } from "@/hooks/useNotifications";
+import { useTranslation } from "@/hooks/useTranslation";
+import type { Translate } from "@/utils/translate";
 import { useWorkspaceTables } from "@/hooks/useWorkspaceTables";
 import * as connectionService from "@/services/connectionService";
 import { useSavedQueryStore } from "@/stores/savedQueryStore";
@@ -35,7 +37,7 @@ import { TableDataView } from "./TableDataView";
 import { TableDiagramView } from "./TableDiagramView";
 import { TableListItem } from "./TableListItem";
 import { TableStructureView } from "./TableStructureView";
-import { TABLE_MENU_ENTRIES, VIEW_MENU_ENTRIES } from "./tableMenu";
+import { buildTableMenuEntries, buildViewMenuEntries } from "./tableMenu";
 import type { TableMenuAction } from "./tableMenu";
 import { useTableActions } from "./useTableActions";
 
@@ -47,11 +49,13 @@ function hasData(kind: SchemaObject["kind"]): boolean {
   return kind === "table" || kind === "view";
 }
 
-const SAVED_QUERY_MENU_ENTRIES: ContextMenuEntry[] = [
-  { id: "rename", label: "Editar nome", icon: "pencil" },
-  "separator",
-  { id: "delete", label: "Apagar", icon: "trash", isDanger: true },
-];
+function buildSavedQueryMenuEntries(t: Translate): ContextMenuEntry[] {
+  return [
+    { id: "rename", label: t("savedQueries.rename"), icon: "pencil" },
+    "separator",
+    { id: "delete", label: t("savedQueries.delete"), icon: "trash", isDanger: true },
+  ];
+}
 
 export function WorkspacePage() {
   const session = useSessionStore((state) => state.session);
@@ -75,6 +79,7 @@ export function WorkspacePage() {
   const removeSavedQuery = useSavedQueryStore((state) => state.remove);
   const renameSavedQuery = useSavedQueryStore((state) => state.rename);
   const notifications = useNotifications();
+  const { t } = useTranslation();
   const [filter, setFilter] = useState("");
   const [hiddenTables, setHiddenTables] = useState<Set<string>>(new Set());
   const [menu, setMenu] = useState<MenuState | null>(null);
@@ -116,7 +121,7 @@ export function WorkspacePage() {
   const isMissingSession = session === null;
 
   if (isMissingSession) {
-    return <EmptyState message="Nenhuma conexão aberta." />;
+    return <EmptyState message={t("workspace.noConnection")} />;
   }
 
   const { connection } = session;
@@ -125,13 +130,20 @@ export function WorkspacePage() {
   const hasHiddenTables = hiddenTables.size > 0;
   const hasNoTables = objects.length === 0;
   const hasNoMatches = !hasNoTables && visibleObjects.length === 0;
-  const hiddenLabel = `${hiddenTables.size} oculta${hiddenTables.size > 1 ? "s" : ""}`;
+  const isSingleHidden = hiddenTables.size === 1;
+  const hiddenLabel = isSingleHidden
+    ? t("workspace.hiddenOne", { count: hiddenTables.size })
+    : t("workspace.hiddenOther", { count: hiddenTables.size });
 
   async function handleExit() {
     const sessionToClose = sessionId;
-    notifications.neutral("Desconectado", `A conexão com ${connection.name} foi encerrada.`, {
-      icon: "unplug",
-    });
+    notifications.neutral(
+      t("workspace.disconnected"),
+      t("workspace.disconnectedMessage", { name: connection.name }),
+      {
+        icon: "unplug",
+      },
+    );
     endSession();
     goTo({ name: "connections" });
     await connectionService.closeConnection(sessionToClose).catch(() => undefined);
@@ -155,7 +167,7 @@ export function WorkspacePage() {
     if (!savedQuery) return setNameDialog({ kind: "save", tab });
 
     saveQuery(savedQuery.id, savedQuery.name, tab.sql);
-    notifications.success("Consulta salva", savedQuery.name);
+    notifications.success(t("savedQueries.saved"), savedQuery.name);
   }
 
   function handleConfirmName(name: string) {
@@ -167,7 +179,7 @@ export function WorkspacePage() {
     if (dialog.kind === "save") {
       const savedId = saveQuery(null, name, dialog.tab.sql);
       markQuerySaved(dialog.tab.id, savedId, name);
-      notifications.success("Consulta salva", name);
+      notifications.success(t("savedQueries.saved"), name);
       return;
     }
 
@@ -222,9 +234,12 @@ export function WorkspacePage() {
       );
     if (error) return <ErrorMessage message={error} />;
     if (hasNoTables) {
-      return <p className="px-2.5 py-2 text-sm text-muted">Nenhuma tabela no schema {schema}.</p>;
+      return (
+        <p className="px-2.5 py-2 text-sm text-muted">{t("workspace.noTables", { schema })}</p>
+      );
     }
-    if (hasNoMatches) return <p className="px-2.5 py-2 text-sm text-muted">Nada encontrado.</p>;
+    if (hasNoMatches)
+      return <p className="px-2.5 py-2 text-sm text-muted">{t("workspace.nothingFound")}</p>;
 
     return visibleObjects.map((object) => (
       <TableListItem
@@ -247,7 +262,7 @@ export function WorkspacePage() {
       </span>
       {connection.isReadOnly && (
         <Badge variant="warn" isUppercase>
-          Leitura
+          {t("workspace.readOnly")}
         </Badge>
       )}
       <span className="size-1.5 rounded-full bg-accent-strong" />
@@ -257,9 +272,9 @@ export function WorkspacePage() {
   const tablesSidebar = (
     <Sidebar
       footer={sidebarFooter}
-      title={`Tabelas · ${schema}`}
+      title={t("workspace.tablesTitle", { schema })}
       count={objects.length}
-      searchLabel="Filtrar tabelas"
+      searchLabel={t("workspace.filterTables")}
       searchValue={filter}
       onSearchChange={setFilter}
       headerAction={
@@ -279,19 +294,25 @@ export function WorkspacePage() {
   );
 
   const hasSavedQueries = visibleSavedQueries.length > 0;
+  const hasNoSavedQueries = savedQueries.length === 0;
   const activeSavedQueryId = activeTab?.kind === "query" ? activeTab.savedQueryId : null;
 
   const savedQueriesSidebar = (
     <Sidebar
       footer={sidebarFooter}
-      title="Consultas salvas"
+      title={t("nav.savedQueries")}
       count={savedQueries.length}
-      searchLabel="Filtrar consultas"
+      searchLabel={t("savedQueries.filter")}
       searchValue={savedFilter}
       onSearchChange={setSavedFilter}
       headerAction={
         <span className="ml-auto">
-          <IconButton icon="plus" label="Nova consulta" tone="muted" onClick={() => openQuery()} />
+          <IconButton
+            icon="plus"
+            label={t("workspace.newQuery")}
+            tone="muted"
+            onClick={() => openQuery()}
+          />
         </span>
       }
     >
@@ -307,9 +328,7 @@ export function WorkspacePage() {
         ))
       ) : (
         <p className="px-2.5 py-2 text-sm text-muted">
-          {savedQueries.length === 0
-            ? "Nenhuma consulta salva. Use Ctrl+S em uma consulta."
-            : "Nada encontrado."}
+          {hasNoSavedQueries ? t("savedQueries.empty") : t("workspace.nothingFound")}
         </p>
       )}
     </Sidebar>
@@ -317,7 +336,7 @@ export function WorkspacePage() {
 
   const sidebar = isSavedOpen ? savedQueriesSidebar : tablesSidebar;
 
-  const crumbs = [connection.name, activeTab ? schema : "Tabelas"];
+  const crumbs = [connection.name, activeTab ? schema : t("nav.tables")];
   const activeLabel = activeTab?.kind === "table" ? activeTab.table : activeTab?.title;
   if (activeLabel) crumbs.push(activeLabel);
 
@@ -357,10 +376,10 @@ export function WorkspacePage() {
       onNavigate={onNavigate}
       topBarActions={
         <>
-          <IconButton icon="refresh" label="Atualizar tabelas" onClick={reload} />
+          <IconButton icon="refresh" label={t("workspace.refreshTables")} onClick={reload} />
           <Button variant="primary" onClick={() => openQuery()}>
             <Icon name="code" />
-            Nova consulta
+            {t("workspace.newQuery")}
           </Button>
         </>
       }
@@ -368,7 +387,11 @@ export function WorkspacePage() {
       <div className="flex min-h-0 flex-1">
         {sidebar}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-          <TabBar label="Abas abertas" addLabel="Nova consulta" onAdd={() => openQuery()}>
+          <TabBar
+            label={t("workspace.openTabs")}
+            addLabel={t("workspace.newQuery")}
+            onAdd={() => openQuery()}
+          >
             {tabs.map((tab) => (
               <TabItem
                 key={tab.id}
@@ -378,7 +401,7 @@ export function WorkspacePage() {
                 isDirty={
                   tab.kind === "table" ? dirtyTables.includes(tab.table) : isQueryUnsaved(tab)
                 }
-                dirtyLabel={tab.kind === "query" ? "Alterações não salvas · Ctrl+S" : undefined}
+                dirtyLabel={tab.kind === "query" ? t("workspace.unsavedChanges") : undefined}
                 onSelect={() => selectTab(tab.id)}
                 onClose={() => closeTab(tab.id)}
               />
@@ -386,13 +409,10 @@ export function WorkspacePage() {
           </TabBar>
 
           {!hasTabs && (
-            <EmptyState
-              title="Escolha uma tabela"
-              message="Abra uma tabela na barra lateral para ver os dados, ou comece uma nova consulta SQL."
-            >
+            <EmptyState title={t("workspace.emptyTitle")} message={t("workspace.emptyMessage")}>
               <Button variant="primary" onClick={() => openQuery()}>
                 <Icon name="code" />
-                Nova consulta
+                {t("workspace.newQuery")}
               </Button>
             </EmptyState>
           )}
@@ -447,7 +467,7 @@ export function WorkspacePage() {
               title={savedMenu.query.name}
               x={savedMenu.x}
               y={savedMenu.y}
-              entries={SAVED_QUERY_MENU_ENTRIES}
+              entries={buildSavedQueryMenuEntries(t)}
               onSelect={handleSavedMenuSelect}
               onClose={() => setSavedMenu(null)}
             />
@@ -455,8 +475,12 @@ export function WorkspacePage() {
 
           {nameDialog && (
             <QueryNameModal
-              title={nameDialog.kind === "save" ? "Salvar consulta" : "Editar nome"}
-              confirmLabel={nameDialog.kind === "save" ? "Salvar" : "Renomear"}
+              title={
+                nameDialog.kind === "save" ? t("savedQueries.saveTitle") : t("savedQueries.rename")
+              }
+              confirmLabel={
+                nameDialog.kind === "save" ? t("savedQueries.save") : t("tableAction.rename")
+              }
               initialName={
                 nameDialog.kind === "save" ? nameDialog.tab.title : nameDialog.query.name
               }
@@ -470,7 +494,7 @@ export function WorkspacePage() {
               title={menu.table}
               x={menu.x}
               y={menu.y}
-              entries={menu.kind === "view" ? VIEW_MENU_ENTRIES : TABLE_MENU_ENTRIES}
+              entries={menu.kind === "view" ? buildViewMenuEntries(t) : buildTableMenuEntries(t)}
               onSelect={handleMenuSelect}
               onClose={() => setMenu(null)}
             />

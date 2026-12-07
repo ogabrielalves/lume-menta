@@ -1,4 +1,6 @@
 import type { ConnectionParams } from "@/types/generated/ConnectionParams";
+import { translateDefault } from "./translate";
+import type { Translate } from "./translate";
 import { getEngineInfo } from "./engines";
 import type { DatabaseEngine } from "./engines";
 
@@ -17,19 +19,22 @@ function readSslMode(url: URL): string {
   return raw.toLowerCase().replace(/_/g, "-");
 }
 
-export function parseConnectionUrl(rawUrl: string): Partial<ConnectionParams> {
+export function parseConnectionUrl(
+  rawUrl: string,
+  t: Translate = translateDefault,
+): Partial<ConnectionParams> {
   let url: URL;
 
   try {
     url = new URL(rawUrl.trim());
   } catch {
-    throw new Error("URL inválida. Exemplo: postgres://usuario:senha@host:5432/banco");
+    throw new Error(t("connectionUrl.invalid"));
   }
 
   const engine = ENGINE_BY_PROTOCOL[url.protocol];
 
   if (!engine) {
-    throw new Error("A URL precisa começar com postgres://, postgresql:// ou mysql://");
+    throw new Error(t("connectionUrl.unsupported"));
   }
 
   const sslMode = readSslMode(url);

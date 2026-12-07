@@ -1,6 +1,7 @@
 import { BeveledPanel } from "@/components/molecules/BeveledPanel";
 import { Icon } from "@/components/particles/Icon";
 import type { RecentTable } from "@/utils/activity";
+import { useTranslation } from "@/hooks/useTranslation";
 
 type QuickAccessPanelProps = {
   tables: RecentTable[];
@@ -8,11 +9,13 @@ type QuickAccessPanelProps = {
 };
 
 export function QuickAccessPanel({ tables, onOpen }: QuickAccessPanelProps) {
+  const { t } = useTranslation();
+
   return (
     <BeveledPanel>
       <div className="px-[17px] py-[15px]">
         <span className="text-3xs font-semibold tracking-caps text-fg-soft uppercase">
-          Acesso rápido
+          {t("quickAccess.title")}
         </span>
         <div className="mt-2.5 grid grid-cols-2 gap-2">
           {tables.map((item) => (

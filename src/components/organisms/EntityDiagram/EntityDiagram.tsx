@@ -1,3 +1,4 @@
+import { useTranslation } from "@/hooks/useTranslation";
 import { cx } from "@/utils/classNames";
 import { DIAGRAM_CARD_WIDTH } from "@/utils/diagramLayout";
 import type { DiagramLayout } from "@/utils/diagramLayout";
@@ -14,6 +15,8 @@ const MARKER_ID = "entity-diagram-arrow";
 const LABEL_OFFSET = 12;
 
 export function EntityDiagram({ layout, focusTable, zoom, onFocusTable }: EntityDiagramProps) {
+  const { t } = useTranslation();
+
   return (
     <div className="relative" style={{ width: layout.width * zoom, height: layout.height * zoom }}>
       <div
@@ -89,13 +92,15 @@ export function EntityDiagram({ layout, focusTable, zoom, onFocusTable }: Entity
                 <button
                   type="button"
                   disabled={isFocus}
-                  title={isFocus ? undefined : "Focar nesta tabela"}
+                  title={isFocus ? undefined : t("diagram.focusTable")}
                   onClick={() => onFocusTable(table.name)}
                   className="min-w-0 flex-1 truncate border-0 bg-transparent p-0 text-left font-mono text-sm font-semibold text-fg disabled:cursor-default"
                 >
                   {table.name}
                 </button>
-                <span className="text-2xs text-muted">{table.columns.length} colunas</span>
+                <span className="text-2xs text-muted">
+                  {t("diagram.columnCount", { count: table.columns.length })}
+                </span>
               </header>
               {table.columns.map((column) => (
                 <div

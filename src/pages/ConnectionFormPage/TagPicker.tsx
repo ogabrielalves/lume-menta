@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Badge } from "@/components/atoms/Badge";
 import { Icon } from "@/components/particles/Icon";
 import { cx } from "@/utils/classNames";
-import { addTag, getTagTone, PRESET_TAGS, removeTag } from "@/utils/tags";
+import { addTag, getPresetTags, getTagTone, removeTag } from "@/utils/tags";
+import { useTranslation } from "@/hooks/useTranslation";
 
 type TagPickerProps = {
   tags: string[];
@@ -13,8 +14,10 @@ export function TagPicker({ tags, onChange }: TagPickerProps) {
   const [draft, setDraft] = useState("");
   const [isAdding, setIsAdding] = useState(false);
 
-  const customTags = tags.filter((tag) => !PRESET_TAGS.includes(tag));
-  const shownTags = [...PRESET_TAGS, ...customTags];
+  const { t } = useTranslation();
+  const presetTags = getPresetTags(t);
+  const customTags = tags.filter((tag) => !presetTags.includes(tag));
+  const shownTags = [...presetTags, ...customTags];
 
   function handleToggle(tag: string) {
     const isSelected = tags.includes(tag);
@@ -38,7 +41,9 @@ export function TagPicker({ tags, onChange }: TagPickerProps) {
 
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-3xs font-semibold tracking-caps text-muted uppercase">Etiquetas</span>
+      <span className="text-3xs font-semibold tracking-caps text-muted uppercase">
+        {t("tags.title")}
+      </span>
       <div className="flex flex-wrap items-center gap-1.5">
         {shownTags.map((tag) => {
           const isSelected = tags.includes(tag);
@@ -56,7 +61,7 @@ export function TagPicker({ tags, onChange }: TagPickerProps) {
             >
               <Badge variant={getTagTone(tag)} isUppercase>
                 {tag}
-                {isSelected && !PRESET_TAGS.includes(tag) && <Icon name="close" size="sm" />}
+                {isSelected && !presetTags.includes(tag) && <Icon name="close" size="sm" />}
               </Badge>
             </button>
           );
@@ -64,7 +69,7 @@ export function TagPicker({ tags, onChange }: TagPickerProps) {
         {isAdding ? (
           <input
             autoFocus
-            aria-label="Nome da nova etiqueta"
+            aria-label={t("tags.newName")}
             value={draft}
             maxLength={24}
             onChange={(event) => setDraft(event.target.value)}
@@ -82,7 +87,7 @@ export function TagPicker({ tags, onChange }: TagPickerProps) {
             onClick={() => setIsAdding(true)}
             className="h-6 rounded border border-dashed border-line-strong bg-transparent px-2 text-2xs text-muted hover:text-fg"
           >
-            + nova
+            {t("tags.add")}
           </button>
         )}
       </div>

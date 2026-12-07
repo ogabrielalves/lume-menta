@@ -1,5 +1,7 @@
 import type { Column } from "@/types/generated/Column";
 import type { JsonValue } from "@/types/generated/serde_json/JsonValue";
+import { translateDefault } from "./translate";
+import type { Translate } from "./translate";
 
 export type SelectionMode = "cells" | "rows" | "columns";
 export type CellPosition = { row: number; column: number };
@@ -54,21 +56,37 @@ export function sliceSelection(
   };
 }
 
-export function describeSelection(mode: SelectionMode, bounds: SelectionBounds): string {
+export function describeSelection(
+  mode: SelectionMode,
+  bounds: SelectionBounds,
+  t: Translate = translateDefault,
+): string {
   const rowCount = bounds.rowEnd - bounds.rowStart + 1;
   const columnCount = bounds.columnEnd - bounds.columnStart + 1;
-
-  if (mode === "rows") return `${rowCount} ${rowCount === 1 ? "linha" : "linhas"}`;
-  if (mode === "columns") return `${columnCount} ${columnCount === 1 ? "coluna" : "colunas"}`;
-
   const cellCount = rowCount * columnCount;
-  return `${cellCount} ${cellCount === 1 ? "célula" : "células"}`;
+
+  if (mode === "rows") {
+    const isSingleRow = rowCount === 1;
+    return t(isSingleRow ? "selection.rowOne" : "selection.rowOther", { count: rowCount });
+  }
+  if (mode === "columns") {
+    const isSingleColumn = columnCount === 1;
+    return t(isSingleColumn ? "selection.columnOne" : "selection.columnOther", {
+      count: columnCount,
+    });
+  }
+
+  const isSingleCell = cellCount === 1;
+  return t(isSingleCell ? "selection.cellOne" : "selection.cellOther", { count: cellCount });
 }
 
-export function describeSelectedRows(bounds: SelectionBounds): string {
+export function describeSelectedRows(
+  bounds: SelectionBounds,
+  t: Translate = translateDefault,
+): string {
   const isSingleRow = bounds.rowStart === bounds.rowEnd;
 
-  if (isSingleRow) return `Linha ${bounds.rowStart + 1}`;
+  if (isSingleRow) return t("selection.singleRow", { row: bounds.rowStart + 1 });
 
-  return `Linhas ${bounds.rowStart + 1}–${bounds.rowEnd + 1}`;
+  return t("selection.rowRange", { start: bounds.rowStart + 1, end: bounds.rowEnd + 1 });
 }

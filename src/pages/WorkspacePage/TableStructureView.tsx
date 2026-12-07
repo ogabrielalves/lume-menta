@@ -16,8 +16,10 @@ import { useNotifications } from "@/hooks/useNotifications";
 import type { TableStructure } from "@/types/generated/TableStructure";
 import { cx } from "@/utils/classNames";
 import { useSqlContext } from "@/hooks/useSqlContext";
+import { useTranslation } from "@/hooks/useTranslation";
+import type { MessageKey } from "@/locales";
 
-type Section = "Colunas" | "Índices" | "Relações" | "Gatilhos";
+type Section = "columns" | "indexes" | "relations" | "triggers";
 
 type TableStructureViewProps = {
   sessionId: string;
@@ -26,17 +28,31 @@ type TableStructureViewProps = {
   onOpenDiagram: () => void;
 };
 
-const SECTIONS: Section[] = ["Colunas", "Índices", "Relações", "Gatilhos"];
+const SECTIONS: Section[] = ["columns", "indexes", "relations", "triggers"];
+
+const SECTION_LABELS: Record<Section, MessageKey> = {
+  columns: "structure.columns",
+  indexes: "structure.indexes",
+  relations: "structure.relations",
+  triggers: "structure.triggers",
+};
+
+const EMPTY_MESSAGES: Record<Section, MessageKey> = {
+  columns: "structure.emptyColumns",
+  indexes: "structure.emptyIndexes",
+  relations: "structure.emptyRelations",
+  triggers: "structure.emptyTriggers",
+};
 const HEADER_CELL =
   "h-10 border-b border-line bg-panel px-4 text-left text-3xs font-semibold tracking-caps text-muted uppercase";
 const MONO_CELL = "h-11 border-b border-line px-4 font-mono text-xs";
 
 function countOf(structure: TableStructure, section: Section): number {
   const counts: Record<Section, number> = {
-    Colunas: structure.columns.length,
-    Índices: structure.indexes.length,
-    Relações: structure.relations.length,
-    Gatilhos: structure.triggers.length,
+    columns: structure.columns.length,
+    indexes: structure.indexes.length,
+    relations: structure.relations.length,
+    triggers: structure.triggers.length,
   };
 
   return counts[section];
@@ -45,26 +61,27 @@ function countOf(structure: TableStructure, section: Section): number {
 type SectionTableProps = { structure: TableStructure; section: Section; columnFilter: string };
 
 function SectionTable({ structure, section, columnFilter }: SectionTableProps) {
+  const { t } = useTranslation();
   const query = columnFilter.trim().toLowerCase();
   const columns = structure.columns.filter(
     (column) =>
       column.name.toLowerCase().includes(query) || column.typeName.toLowerCase().includes(query),
   );
 
-  if (section === "Colunas") {
+  if (section === "columns") {
     const foreignColumns = new Set(structure.relations.map((relation) => relation.fromColumn));
 
     return (
       <table className="w-full min-w-4xl border-separate border-spacing-0 text-sm">
         <thead>
           <tr>
-            <th className={cx(HEADER_CELL, "pl-5")}>Nome</th>
-            <th className={HEADER_CELL}>Tipo</th>
-            <th className={cx(HEADER_CELL, "text-center")}>Anulável</th>
-            <th className={HEADER_CELL}>Valor padrão</th>
-            <th className={HEADER_CELL}>Comentário</th>
-            <th className={cx(HEADER_CELL, "text-center")}>Chave primária</th>
-            <th className={cx(HEADER_CELL, "text-center")}>Chave estrangeira</th>
+            <th className={cx(HEADER_CELL, "pl-5")}>{t("structure.name")}</th>
+            <th className={HEADER_CELL}>{t("structure.type")}</th>
+            <th className={cx(HEADER_CELL, "text-center")}>{t("structure.nullable")}</th>
+            <th className={HEADER_CELL}>{t("structure.default")}</th>
+            <th className={HEADER_CELL}>{t("structure.comment")}</th>
+            <th className={cx(HEADER_CELL, "text-center")}>{t("structure.primaryKey")}</th>
+            <th className={cx(HEADER_CELL, "text-center")}>{t("structure.foreignKey")}</th>
           </tr>
         </thead>
         <tbody>
@@ -83,7 +100,7 @@ function SectionTable({ structure, section, columnFilter }: SectionTableProps) {
                   <Checkbox
                     isChecked={column.isNullable}
                     isReadOnly
-                    label={`${column.name} aceita nulo`}
+                    label={t("structure.isNullable", { name: column.name })}
                   />
                 </td>
                 <td className={cx(MONO_CELL, column.defaultValue ? "text-fg" : "text-dim")}>
@@ -96,14 +113,14 @@ function SectionTable({ structure, section, columnFilter }: SectionTableProps) {
                   <Checkbox
                     isChecked={column.isPrimary}
                     isReadOnly
-                    label={`${column.name} é chave primária`}
+                    label={t("structure.isPrimary", { name: column.name })}
                   />
                 </td>
                 <td className="border-b border-line text-center">
                   <Checkbox
                     isChecked={isForeign}
                     isReadOnly
-                    label={`${column.name} é chave estrangeira`}
+                    label={t("structure.isForeign", { name: column.name })}
                   />
                 </td>
               </tr>
@@ -114,14 +131,14 @@ function SectionTable({ structure, section, columnFilter }: SectionTableProps) {
     );
   }
 
-  if (section === "Índices") {
+  if (section === "indexes") {
     return (
       <table className="w-full min-w-3xl border-separate border-spacing-0 text-sm">
         <thead>
           <tr>
-            <th className={cx(HEADER_CELL, "pl-5")}>Nome</th>
-            <th className={HEADER_CELL}>Tipo</th>
-            <th className={HEADER_CELL}>Definição</th>
+            <th className={cx(HEADER_CELL, "pl-5")}>{t("structure.name")}</th>
+            <th className={HEADER_CELL}>{t("structure.type")}</th>
+            <th className={HEADER_CELL}>{t("structure.definition")}</th>
           </tr>
         </thead>
         <tbody>
@@ -143,14 +160,14 @@ function SectionTable({ structure, section, columnFilter }: SectionTableProps) {
     );
   }
 
-  if (section === "Relações") {
+  if (section === "relations") {
     return (
       <table className="w-full min-w-3xl border-separate border-spacing-0 text-sm">
         <thead>
           <tr>
             <th className={cx(HEADER_CELL, "pl-5")}>Constraint</th>
-            <th className={HEADER_CELL}>Coluna</th>
-            <th className={HEADER_CELL}>Referencia</th>
+            <th className={HEADER_CELL}>{t("tableData.column")}</th>
+            <th className={HEADER_CELL}>{t("structure.references")}</th>
           </tr>
         </thead>
         <tbody>
@@ -174,8 +191,8 @@ function SectionTable({ structure, section, columnFilter }: SectionTableProps) {
     <table className="w-full min-w-3xl border-separate border-spacing-0 text-sm">
       <thead>
         <tr>
-          <th className={cx(HEADER_CELL, "pl-5")}>Nome</th>
-          <th className={HEADER_CELL}>Definição</th>
+          <th className={cx(HEADER_CELL, "pl-5")}>{t("structure.name")}</th>
+          <th className={HEADER_CELL}>{t("structure.definition")}</th>
         </tr>
       </thead>
       <tbody>
@@ -206,7 +223,8 @@ export function TableStructureView({
   const { data: structure, error, isLoading, reload } = useAsyncData(load);
   const copyToClipboard = useCopyToClipboard();
   const notifications = useNotifications();
-  const [section, setSection] = useState<Section>("Colunas");
+  const { t } = useTranslation();
+  const [section, setSection] = useState<Section>("columns");
   const [columnFilter, setColumnFilter] = useState("");
 
   const sectionCount = useMemo(
@@ -214,19 +232,13 @@ export function TableStructureView({
     [structure, section],
   );
   const isSectionEmpty = sectionCount === 0;
-  const emptyMessages: Record<Section, string> = {
-    Colunas: "Nenhuma coluna.",
-    Índices: "Nenhum índice.",
-    Relações: "Nenhuma chave estrangeira saindo desta tabela.",
-    Gatilhos: "Nenhum gatilho.",
-  };
 
   async function handleCopyDdl() {
     try {
       const ddl = await schemaService.getTableDdl(sessionId, schema, table);
-      await copyToClipboard(ddl, "CREATE TABLE copiado.");
+      await copyToClipboard(ddl, t("structure.ddlCopied"));
     } catch (caught) {
-      notifications.error("Não foi possível copiar o CREATE", getErrorMessage(caught));
+      notifications.error(t("structure.ddlCopyFailed"), getErrorMessage(caught));
     }
   }
 
@@ -244,7 +256,7 @@ export function TableStructureView({
         </div>
       );
     if (!structure) return null;
-    if (isSectionEmpty) return <EmptyState message={emptyMessages[section]} />;
+    if (isSectionEmpty) return <EmptyState message={t(EMPTY_MESSAGES[section])} />;
 
     return (
       <div className="mx-6 mb-6 shrink-0 overflow-auto rounded-lg border border-line bg-card">
@@ -256,11 +268,11 @@ export function TableStructureView({
   return (
     <div className="flex min-h-0 flex-1 animate-fade-up flex-col overflow-auto bg-dotgrid">
       <div className="flex flex-wrap items-center gap-3 px-6 pt-5">
-        <IconButton icon="back" label="Voltar para os dados" onClick={onBack} />
+        <IconButton icon="back" label={t("structure.backToData")} onClick={onBack} />
         <div className="flex flex-col gap-0.5">
           <span className="flex items-center gap-1.5 text-3xs font-semibold tracking-caps text-muted uppercase">
             <span className="size-1 bg-accent-strong" />
-            Estrutura da tabela
+            {t("structure.title")}
           </span>
           <h1 className="flex items-baseline gap-2 text-4xl leading-none font-bold tracking-tighter">
             {table}
@@ -268,12 +280,12 @@ export function TableStructureView({
           </h1>
         </div>
         <span className="flex-1" />
-        <Button onClick={onBack}>Ver dados</Button>
+        <Button onClick={onBack}>{t("tableMenu.data")}</Button>
       </div>
 
       <div
         role="tablist"
-        aria-label="Seções da estrutura"
+        aria-label={t("structure.sections")}
         className="flex gap-1 overflow-x-auto border-b border-line px-6 pt-2"
       >
         {SECTIONS.map((item) => {
@@ -293,7 +305,7 @@ export function TableStructureView({
                   : "border-transparent font-medium text-muted",
               )}
             >
-              {item}
+              {t(SECTION_LABELS[item])}
               {structure && (
                 <span className="ml-1.5 font-mono text-2xs text-muted">
                   {countOf(structure, item)}
@@ -309,7 +321,7 @@ export function TableStructureView({
           onClick={onOpenDiagram}
           className="flex h-10 items-center gap-2 border-0 border-b-2 border-transparent bg-transparent px-4 text-[13px] font-medium whitespace-nowrap text-muted"
         >
-          Diagrama ER
+          {t("structure.erDiagram")}
           <Icon name="external" size="sm" />
         </button>
       </div>
@@ -317,17 +329,17 @@ export function TableStructureView({
       <div className="flex flex-wrap items-center gap-3 px-6 py-5">
         <div className="min-w-72 max-w-xl flex-1">
           <SearchInput
-            label="Filtrar colunas"
+            label={t("structure.filterColumns")}
             value={columnFilter}
             onChange={setColumnFilter}
             variant="surface"
           />
         </div>
         <span className="flex-1" />
-        <IconButton icon="refresh" label="Atualizar" onClick={reload} />
+        <IconButton icon="refresh" label={t("structure.refresh")} onClick={reload} />
         <Button onClick={() => void handleCopyDdl()}>
           <Icon name="copy" />
-          Copiar como CREATE
+          {t("structure.copyCreate")}
         </Button>
       </div>
 

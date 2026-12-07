@@ -3,6 +3,7 @@ import { IconButton } from "@/components/atoms/IconButton";
 import { Icon } from "@/components/particles/Icon";
 import { cx } from "@/utils/classNames";
 import { formatTimeAgo } from "@/utils/format";
+import { useTranslation } from "@/hooks/useTranslation";
 import type { SavedQuery } from "@/utils/savedQueriesStorage";
 
 type SavedQueryListItemProps = {
@@ -18,6 +19,7 @@ export function SavedQueryListItem({
   onOpen,
   onOpenMenu,
 }: SavedQueryListItemProps) {
+  const { t } = useTranslation();
   return (
     <div
       onContextMenu={(event) => onOpenMenu(event, query)}
@@ -41,13 +43,15 @@ export function SavedQueryListItem({
           <span className={cx("truncate text-[13px]", isCurrent && "font-semibold")}>
             {query.name}
           </span>
-          <span className="truncate text-xs text-dim">{formatTimeAgo(query.updatedAt / 1000)}</span>
+          <span className="truncate text-xs text-dim">
+            {formatTimeAgo(query.updatedAt / 1000, Date.now(), t)}
+          </span>
         </span>
       </button>
       <span className="opacity-0 group-hover:opacity-100 focus-within:opacity-100">
         <IconButton
           icon="dots"
-          label={`Opções de ${query.name}`}
+          label={t("common.optionsFor", { name: query.name })}
           tone="muted"
           aria-haspopup="menu"
           onClick={(event) => onOpenMenu(event, query)}

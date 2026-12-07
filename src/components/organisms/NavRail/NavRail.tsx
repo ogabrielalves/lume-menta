@@ -13,6 +13,7 @@ export type NavRailItem = {
 };
 
 export type NavRailProps = {
+  label: string;
   items: NavRailItem[];
   footerItems: NavRailItem[];
 };
@@ -49,10 +50,10 @@ function NavRailButton({ item, isFooter }: NavRailButtonProps) {
   );
 }
 
-export function NavRail({ items, footerItems }: NavRailProps) {
+export function NavRail({ label, items, footerItems }: NavRailProps) {
   return (
     <nav
-      aria-label="Navegação principal"
+      aria-label={label}
       className="flex w-16 shrink-0 flex-col items-center gap-[22px] border-r border-line bg-panel pt-4 pb-3.5"
     >
       <Logo size={28} />

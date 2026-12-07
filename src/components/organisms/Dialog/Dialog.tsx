@@ -1,3 +1,4 @@
+import { useTranslation } from "@/hooks/useTranslation";
 import type { ReactNode } from "react";
 import { useEscapeKey } from "@/hooks/useEscapeKey";
 import { cx } from "@/utils/classNames";
@@ -31,6 +32,7 @@ export function Dialog({
   footer,
   children,
 }: DialogProps) {
+  const { t } = useTranslation();
   useEscapeKey(onClose);
 
   function handleBackdropMouseDown(target: EventTarget, currentTarget: EventTarget) {
@@ -63,7 +65,7 @@ export function Dialog({
             <p className="text-[13px] text-muted">{description}</p>
           </div>
           {headerExtra}
-          <IconButton icon="close" label="Fechar" tone="muted" onClick={onClose} />
+          <IconButton icon="close" label={t("common.close")} tone="muted" onClick={onClose} />
         </header>
         <div className="min-h-0 flex-1 overflow-auto">{children}</div>
         <footer className="flex shrink-0 flex-wrap items-center gap-3 border-t border-line bg-panel px-6 py-3.5">

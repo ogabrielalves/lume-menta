@@ -1,3 +1,5 @@
+import type { MessageKey } from "@/locales";
+
 export type DatabaseEngine = "mongodb" | "redis" | "mysql" | "postgresql" | "sqlserver" | "sqlite";
 
 export type EngineInfo = {
@@ -6,7 +8,7 @@ export type EngineInfo = {
   defaultPort: number;
   userPlaceholder: string;
   isFileBased: boolean;
-  category: string;
+  category: MessageKey;
   driver: string;
 };
 
@@ -17,7 +19,7 @@ export const ENGINES: EngineInfo[] = [
     defaultPort: 27017,
     userPlaceholder: "admin",
     isFileBased: false,
-    category: "Documentos",
+    category: "engine.documents",
     driver: "mongodb",
   },
   {
@@ -26,7 +28,7 @@ export const ENGINES: EngineInfo[] = [
     defaultPort: 6379,
     userPlaceholder: "default",
     isFileBased: false,
-    category: "Chave-valor",
+    category: "engine.keyValue",
     driver: "redis",
   },
   {
@@ -35,7 +37,7 @@ export const ENGINES: EngineInfo[] = [
     defaultPort: 3306,
     userPlaceholder: "root",
     isFileBased: false,
-    category: "Relacional",
+    category: "engine.relational",
     driver: "sqlx",
   },
   {
@@ -44,7 +46,7 @@ export const ENGINES: EngineInfo[] = [
     defaultPort: 5432,
     userPlaceholder: "postgres",
     isFileBased: false,
-    category: "Relacional",
+    category: "engine.relational",
     driver: "sqlx",
   },
   {
@@ -53,7 +55,7 @@ export const ENGINES: EngineInfo[] = [
     defaultPort: 1433,
     userPlaceholder: "sa",
     isFileBased: false,
-    category: "Relacional",
+    category: "engine.relational",
     driver: "tiberius",
   },
   {
@@ -62,7 +64,7 @@ export const ENGINES: EngineInfo[] = [
     defaultPort: 0,
     userPlaceholder: "",
     isFileBased: true,
-    category: "Relacional · arquivo",
+    category: "engine.relationalFile",
     driver: "sqlx",
   },
 ];

@@ -1,3 +1,4 @@
+import { useTranslation } from "@/hooks/useTranslation";
 import type { ReactNode } from "react";
 import { cx } from "@/utils/classNames";
 
@@ -7,11 +8,12 @@ export type TopBarProps = {
 };
 
 export function TopBar({ crumbs, children }: TopBarProps) {
+  const { t } = useTranslation();
   const lastIndex = crumbs.length - 1;
 
   return (
     <header className="flex h-[54px] shrink-0 items-center gap-4 border-b border-line bg-panel pr-[18px] pl-4">
-      <nav aria-label="Localização" className="flex min-w-0 items-center gap-0.5">
+      <nav aria-label={t("topBar.breadcrumb")} className="flex min-w-0 items-center gap-0.5">
         {crumbs.map((crumb, index) => {
           const isLast = index === lastIndex;
 

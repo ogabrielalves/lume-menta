@@ -1,3 +1,7 @@
+import type { MessageKey } from "@/locales";
+import { translateDefault } from "./translate";
+import type { Translate } from "./translate";
+
 export type ActivityKind = "connect" | "query" | "apply" | "read";
 
 export type ActivityEvent = {
@@ -21,7 +25,15 @@ export type ActivityStats = {
 export type RecentTable = { connectionId: string; connectionName: string; table: string };
 
 const MS_PER_DAY = 86_400_000;
-const WEEKDAYS = ["dom.", "seg.", "ter.", "qua.", "qui.", "sex.", "sáb."];
+const WEEKDAYS: MessageKey[] = [
+  "weekday.sunday",
+  "weekday.monday",
+  "weekday.tuesday",
+  "weekday.wednesday",
+  "weekday.thursday",
+  "weekday.friday",
+  "weekday.saturday",
+];
 
 function startOfDay(timestamp: number): number {
   const date = new Date(timestamp);
@@ -57,16 +69,21 @@ export function computeStats(events: ActivityEvent[], now: number): ActivityStat
   return { queriesToday, queriesChangePercent, rowsLast7Days, averageLatencyMs };
 }
 
-export function formatCompactNumber(value: number): string {
-  const format = (amount: number) => amount.toFixed(1).replace(".", ",").replace(",0", "");
+export function formatCompactNumber(value: number, t: Translate = translateDefault): string {
+  const separator = t("number.decimalSeparator");
+  const format = (amount: number) => amount.toFixed(1).replace(".0", "").replace(".", separator);
 
-  if (value >= 1_000_000) return `${format(value / 1_000_000)} M`;
-  if (value >= 1_000) return `${format(value / 1_000)} mil`;
+  if (value >= 1_000_000) return t("number.million", { value: format(value / 1_000_000) });
+  if (value >= 1_000) return t("number.thousand", { value: format(value / 1_000) });
 
   return String(value);
 }
 
-export function formatEventTime(timestamp: number, now: number): string {
+export function formatEventTime(
+  timestamp: number,
+  now: number,
+  t: Translate = translateDefault,
+): string {
   const todayStart = startOfDay(now);
   const isToday = timestamp >= todayStart;
   const isYesterday = !isToday && timestamp >= todayStart - MS_PER_DAY;
@@ -79,22 +96,22 @@ export function formatEventTime(timestamp: number, now: number): string {
 
     return `${hours}:${minutes}`;
   }
-  if (isYesterday) return "ontem";
-  if (isThisWeek) return WEEKDAYS[date.getDay()];
+  if (isYesterday) return t("activity.yesterday");
+  if (isThisWeek) return t(WEEKDAYS[date.getDay()]);
 
   const day = String(date.getDate()).padStart(2, "0");
   const month = String(date.getMonth() + 1).padStart(2, "0");
 
-  return `${day}/${month}`;
+  return t("activity.dayMonth", { day, month });
 }
 
-export function getGreeting(now: number): string {
+export function getGreeting(now: number, t: Translate = translateDefault): string {
   const hour = new Date(now).getHours();
 
-  if (hour < 12) return "Bom dia.";
-  if (hour < 18) return "Boa tarde.";
+  if (hour < 12) return t("greeting.morning");
+  if (hour < 18) return t("greeting.afternoon");
 
-  return "Boa noite.";
+  return t("greeting.evening");
 }
 
 export function getRecentTables(events: ActivityEvent[], limit: number): RecentTable[] {

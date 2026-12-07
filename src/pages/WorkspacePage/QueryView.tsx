@@ -15,6 +15,8 @@ import { SplitPaneLayout } from "@/components/templates/SplitPaneLayout";
 import { Icon } from "@/components/particles/Icon";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { useSqlContext } from "@/hooks/useSqlContext";
+import { useTranslation } from "@/hooks/useTranslation";
+import type { Translate } from "@/utils/translate";
 import { useQueryRunner } from "@/hooks/useQueryRunner";
 import { useNotifications } from "@/hooks/useNotifications";
 import {
@@ -43,17 +45,21 @@ type QueryViewProps = {
 
 const RESULT_TABLE_NAME = "tabela";
 
-const MENU_ENTRIES: ContextMenuEntry[] = [
-  { id: "copyJson", label: "Copiar como JSON", icon: "json" },
-  { id: "copyMarkdown", label: "Copiar como Markdown", icon: "list" },
-  { id: "copySql", label: "Copiar como SQL", icon: "code" },
-  { id: "copyText", label: "Copiar como texto", icon: "copy" },
-];
+function buildMenuEntries(t: Translate): ContextMenuEntry[] {
+  return [
+    { id: "copyJson", label: t("copyAs.json"), icon: "json" },
+    { id: "copyMarkdown", label: t("copyAs.markdown"), icon: "list" },
+    { id: "copySql", label: t("copyAs.sql"), icon: "code" },
+    { id: "copyText", label: t("copyAs.text"), icon: "copy" },
+  ];
+}
 
-const COMMIT_OPTIONS = [
-  { value: "auto", label: "Auto commit" },
-  { value: "manual", label: "Manual", isDisabled: true, hint: "Em breve" },
-];
+function buildCommitOptions(t: Translate) {
+  return [
+    { value: "auto", label: "Auto commit" },
+    { value: "manual", label: "Manual", isDisabled: true, hint: t("engineType.comingSoon") },
+  ];
+}
 
 export function QueryView({
   sessionId,
@@ -64,6 +70,7 @@ export function QueryView({
 }: QueryViewProps) {
   const { result, error, isRunning, run, cancel } = useQueryRunner(sessionId, connectionLabel);
   const notifications = useNotifications();
+  const { t } = useTranslation();
   const { engine } = useSqlContext();
   const copyToClipboard = useCopyToClipboard();
   const [sql, setSql] = useState(initialSql);
@@ -83,7 +90,7 @@ export function QueryView({
     selection && result && hasRows
       ? getSelectionBounds(selection, result.rows.length, result.columns.length)
       : null;
-  const selectionLabel = bounds ? describeSelection(selection?.mode ?? "rows", bounds) : "";
+  const selectionLabel = bounds ? describeSelection(selection?.mode ?? "rows", bounds, t) : "";
   const firstRowBounds =
     result && hasRows
       ? { rowStart: 0, rowEnd: 0, columnStart: 0, columnEnd: result.columns.length - 1 }
@@ -92,7 +99,10 @@ export function QueryView({
   const jsonSlice =
     result && jsonBounds ? sliceSelection(result.columns, result.rows, jsonBounds) : null;
   const jsonData = jsonSlice ? toJsonData(jsonSlice.columns, jsonSlice.rows) : null;
-  const menuTitle = `${selectionLabel} ${selectionLabel.startsWith("1 ") ? "selecionada" : "selecionadas"}`;
+  const isSingleSelection = selectionLabel.startsWith("1 ");
+  const menuTitle = isSingleSelection
+    ? t("selection.selectedOne", { label: selectionLabel })
+    : t("selection.selectedOther", { label: selectionLabel });
 
   function handleMenuSelect(id: string) {
     setMenu(null);
@@ -102,22 +112,31 @@ export function QueryView({
     const slice = sliceSelection(result.columns, result.rows, bounds);
 
     if (id === "copyJson") {
-      void copyToClipboard(toJson(slice.columns, slice.rows), `${selectionLabel} em JSON.`);
+      void copyToClipboard(
+        toJson(slice.columns, slice.rows),
+        t("copyAs.jsonDone", { label: selectionLabel }),
+      );
     }
 
     if (id === "copyMarkdown") {
-      void copyToClipboard(toMarkdown(slice.columns, slice.rows), `${selectionLabel} em Markdown.`);
+      void copyToClipboard(
+        toMarkdown(slice.columns, slice.rows),
+        t("copyAs.markdownDone", { label: selectionLabel }),
+      );
     }
 
     if (id === "copySql") {
       void copyToClipboard(
         toInsertSql(RESULT_TABLE_NAME, slice.columns, slice.rows, engine),
-        `${selectionLabel} em SQL.`,
+        t("copyAs.sqlDone", { label: selectionLabel }),
       );
     }
 
     if (id === "copyText") {
-      void copyToClipboard(toPlainText(slice.rows), `${selectionLabel} como texto.`);
+      void copyToClipboard(
+        toPlainText(slice.rows),
+        t("copyAs.textDone", { label: selectionLabel }),
+      );
     }
   }
 
@@ -136,23 +155,32 @@ export function QueryView({
   function handleCopyJson() {
     if (!jsonData) return;
 
-    void copyToClipboard(JSON.stringify(jsonData, null, 2), "JSON copiado.");
+    void copyToClipboard(JSON.stringify(jsonData, null, 2), t("copyAs.jsonCopied"));
   }
 
   function handleExport(format: "csv" | "json") {
     if (!result) return;
 
+    const exportName = t("query.exportName");
+
     if (format === "csv") {
       downloadTextFile(
-        "consulta.csv",
+        `${exportName}.csv`,
         toCsv(result.columns, result.rows),
         "text/csv;charset=utf-8",
       );
     } else {
-      downloadTextFile("consulta.json", toJson(result.columns, result.rows), "application/json");
+      downloadTextFile(
+        `${exportName}.json`,
+        toJson(result.columns, result.rows),
+        "application/json",
+      );
     }
 
-    notifications.success("Exportado", `Resultado salvo em consulta.${format}.`);
+    notifications.success(
+      t("tableActions.exported"),
+      t("query.exportedMessage", { file: `${exportName}.${format}` }),
+    );
   }
 
   function renderResult() {
@@ -168,16 +196,15 @@ export function QueryView({
           <ErrorMessage message={error} />
         </div>
       );
-    if (!result) return <EmptyState message="Execute uma consulta para ver os dados aqui." />;
+    if (!result) return <EmptyState message={t("query.emptyResult")} />;
     if (!hasColumns) {
-      const noun = result.affectedRows === 1 ? "linha afetada" : "linhas afetadas";
-      return (
-        <p className="p-6 text-fg-soft">
-          Comando executado com sucesso. {result.affectedRows} {noun}.
-        </p>
-      );
+      const isSingleAffected = result.affectedRows === 1;
+      const affected = isSingleAffected
+        ? t("query.affectedOne", { count: result.affectedRows })
+        : t("query.affectedOther", { count: result.affectedRows });
+      return <p className="p-6 text-fg-soft">{t("query.commandSucceeded", { affected })}</p>;
     }
-    if (!hasRows) return <EmptyState message="A consulta não retornou linhas." />;
+    if (!hasRows) return <EmptyState message={t("query.noRows")} />;
 
     return (
       <DataTable
@@ -193,7 +220,7 @@ export function QueryView({
   const jsonPanel =
     shouldShowJson && result ? (
       <JsonViewer
-        rowLabel={jsonBounds ? describeSelectedRows(jsonBounds) : null}
+        rowLabel={jsonBounds ? describeSelectedRows(jsonBounds, t) : null}
         data={jsonData}
         onCopy={handleCopyJson}
         onClose={() => setIsJsonOpen(false)}
@@ -206,25 +233,25 @@ export function QueryView({
         {isRunning ? (
           <Button variant="danger" onClick={() => void cancel()}>
             <Icon name="close" />
-            Cancelar
+            {t("common.cancel")}
           </Button>
         ) : (
           <Button variant="primary" disabled={!canRun} onClick={handleRun}>
             <Icon name="play" />
-            Executar
+            {t("query.run")}
             <span className="rounded-sm bg-code-key px-1.5 py-0.5 font-mono text-3xs font-medium">
               Ctrl ↵
             </span>
           </Button>
         )}
         <SegmentedControl
-          label="Modo de commit"
-          options={COMMIT_OPTIONS}
+          label={t("query.commitMode")}
+          options={buildCommitOptions(t)}
           value="auto"
           onChange={() => undefined}
         />
         <span className="flex-1" />
-        <span className="text-xs text-dim">Selecione um trecho para executar só ele</span>
+        <span className="text-xs text-dim">{t("query.selectionHint")}</span>
       </div>
 
       <SqlEditor
@@ -237,17 +264,21 @@ export function QueryView({
 
       <div className="flex flex-wrap items-center gap-3 border-y border-line bg-panel px-5 py-2.5">
         <h2 className="border-b-2 border-accent-strong py-1.5 text-[13px] font-semibold">
-          Resultados
+          {t("query.results")}
         </h2>
         {hasColumns && result && (
           <Badge size="md">
-            {result.rows.length} {result.rows.length === 1 ? "linha" : "linhas"}
+            {describeSelection(
+              "rows",
+              { rowStart: 0, rowEnd: result.rows.length - 1, columnStart: 0, columnEnd: 0 },
+              t,
+            )}
           </Badge>
         )}
         {result && (
           <span className="font-mono text-xs text-dim">
-            {result.affectedRows} afetadas · {result.elapsedMs} ms
-            {result.hasMore ? " · mostrando as primeiras linhas; refine com LIMIT" : ""}
+            {t("query.affectedShort", { count: result.affectedRows })} · {result.elapsedMs} ms
+            {result.hasMore ? ` · ${t("query.hasMore")}` : ""}
           </span>
         )}
       </div>
@@ -262,7 +293,7 @@ export function QueryView({
           onClick={() => setIsJsonOpen(!isJsonOpen)}
         >
           <Icon name="braces" />
-          Ver em JSON
+          {t("query.viewJson")}
         </Button>
         <Button disabled={!hasColumns} onClick={() => handleExport("csv")}>
           <Icon name="download" />
@@ -278,7 +309,7 @@ export function QueryView({
           title={menuTitle}
           x={menu.x}
           y={menu.y}
-          entries={MENU_ENTRIES}
+          entries={buildMenuEntries(t)}
           onSelect={handleMenuSelect}
           onClose={() => setMenu(null)}
         />

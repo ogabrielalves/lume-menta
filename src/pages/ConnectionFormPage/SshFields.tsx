@@ -7,6 +7,7 @@ import { SegmentedControl } from "@/components/molecules/SegmentedControl";
 import type { SshAuthMethod } from "@/types/generated/SshAuthMethod";
 import type { ConnectionFormValues } from "./useConnectionForm";
 
+import { useTranslation } from "@/hooks/useTranslation";
 type SshFieldsProps = {
   values: ConnectionFormValues;
   setValue: <Key extends keyof ConnectionFormValues>(
@@ -16,18 +17,18 @@ type SshFieldsProps = {
   hasStoredSecret: boolean;
 };
 
-const AUTH_OPTIONS = [
-  { value: "password", label: "Senha" },
-  { value: "privateKey", label: "Chave privada" },
-];
-
 export function SshFields({ values, setValue, hasStoredSecret }: SshFieldsProps) {
+  const { t } = useTranslation();
   const isKeyAuth = values.sshAuthMethod === "privateKey";
-  const secretLabel = isKeyAuth ? "Senha da chave" : "Senha do SSH";
-  const secretPlaceholder = hasStoredSecret ? "•••••••• (salva)" : "••••••••";
+  const secretLabel = isKeyAuth ? t("ssh.keyPassword") : t("ssh.password");
+  const secretPlaceholder = hasStoredSecret ? t("connectionForm.passwordSaved") : "••••••••";
+  const authOptions = [
+    { value: "password", label: t("connectionForm.password") },
+    { value: "privateKey", label: t("ssh.privateKey") },
+  ];
 
   async function handlePickKey() {
-    const path = await fileService.pickFile("Selecionar chave privada").catch(() => null);
+    const path = await fileService.pickFile(t("ssh.pickKey")).catch(() => null);
 
     if (path) setValue("sshPrivateKeyPath", path);
   }
@@ -36,19 +37,19 @@ export function SshFields({ values, setValue, hasStoredSecret }: SshFieldsProps)
     <div className="flex flex-col gap-4 pt-2">
       <div className="flex flex-wrap gap-4">
         <div className="min-w-56 flex-[1_1_16rem]">
-          <FormField label="Host SSH" htmlFor="ssh-host">
+          <FormField label={t("ssh.host")} htmlFor="ssh-host">
             <Input
               id="ssh-host"
               isMono
               autoComplete="off"
-              placeholder="bastion.exemplo.com"
+              placeholder={t("ssh.hostPlaceholder")}
               value={values.sshHost}
               onChange={(event) => setValue("sshHost", event.target.value)}
             />
           </FormField>
         </div>
         <div className="w-32">
-          <FormField label="Porta" htmlFor="ssh-port">
+          <FormField label={t("connectionForm.port")} htmlFor="ssh-port">
             <Input
               id="ssh-port"
               isMono
@@ -62,7 +63,7 @@ export function SshFields({ values, setValue, hasStoredSecret }: SshFieldsProps)
 
       <div className="flex flex-wrap items-end gap-4">
         <div className="min-w-56 flex-[1_1_16rem]">
-          <FormField label="Usuário SSH" htmlFor="ssh-user">
+          <FormField label={t("ssh.user")} htmlFor="ssh-user">
             <Input
               id="ssh-user"
               autoComplete="off"
@@ -73,27 +74,27 @@ export function SshFields({ values, setValue, hasStoredSecret }: SshFieldsProps)
           </FormField>
         </div>
         <SegmentedControl
-          label="Método de autenticação SSH"
-          options={AUTH_OPTIONS}
+          label={t("ssh.authMethod")}
+          options={authOptions}
           value={values.sshAuthMethod}
           onChange={(value) => setValue("sshAuthMethod", value as SshAuthMethod)}
         />
       </div>
 
       {isKeyAuth && (
-        <FormField label="Caminho da chave privada" htmlFor="ssh-key-path">
+        <FormField label={t("ssh.keyPath")} htmlFor="ssh-key-path">
           <div className="flex gap-2">
             <Input
               id="ssh-key-path"
               isMono
               autoComplete="off"
-              placeholder="C:\Users\voce\.ssh\id_ed25519"
+              placeholder={t("ssh.keyPathPlaceholder")}
               value={values.sshPrivateKeyPath}
               onChange={(event) => setValue("sshPrivateKeyPath", event.target.value)}
             />
             <Button onClick={() => void handlePickKey()}>
               <Icon name="download" />
-              Selecionar
+              {t("ssh.select")}
             </Button>
           </div>
         </FormField>

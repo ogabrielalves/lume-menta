@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useTranslation } from "@/hooks/useTranslation";
 
 export type FormFieldProps = {
   label: string;
@@ -8,6 +9,8 @@ export type FormFieldProps = {
 };
 
 export function FormField({ label, htmlFor, isOptional = false, children }: FormFieldProps) {
+  const { t } = useTranslation();
+
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <label
@@ -16,7 +19,9 @@ export function FormField({ label, htmlFor, isOptional = false, children }: Form
       >
         {label}
         {isOptional && (
-          <span className="ml-1.5 font-normal tracking-normal text-dim normal-case">opcional</span>
+          <span className="ml-1.5 font-normal tracking-normal text-dim normal-case">
+            {t("common.optional")}
+          </span>
         )}
       </label>
       {children}

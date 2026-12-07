@@ -15,6 +15,7 @@ import { IconButton } from "@/components/atoms/IconButton";
 import { SearchInput } from "@/components/molecules/SearchInput";
 import { Icon } from "@/components/particles/Icon";
 import { useNotifications } from "@/hooks/useNotifications";
+import { useTranslation } from "@/hooks/useTranslation";
 import { useSessionStarter } from "@/hooks/useSessionStarter";
 import * as connectionService from "@/services/connectionService";
 import { ApiError, getErrorMessage } from "@/services/tauri";
@@ -23,7 +24,8 @@ import { useNavigationStore } from "@/stores/navigationStore";
 
 import type { ConnectionParams } from "@/types/generated/ConnectionParams";
 import type { SavedConnection } from "@/types/generated/SavedConnection";
-import { PRESET_TAGS } from "@/utils/tags";
+import { getTagTone } from "@/utils/tags";
+import type { Translate } from "@/utils/translate";
 import { AppFrame } from "@/pages/AppFrame";
 import { ActivityPanel } from "./ActivityPanel";
 import { ConnectionListItem } from "./ConnectionListItem";
@@ -36,10 +38,13 @@ import { ImportUrlModal } from "./ImportUrlModal";
 
 const ALL_TAGS = "all";
 
-const TAG_FILTER_OPTIONS = [
-  { value: ALL_TAGS, label: "Todas" },
-  ...PRESET_TAGS.map((tag) => ({ value: tag, label: tag })),
-];
+function buildTagFilterOptions(t: Translate) {
+  return [
+    { value: ALL_TAGS, label: t("connections.allTags") },
+    { value: getTagTone(t("tag.production")), label: t("tag.production") },
+    { value: getTagTone(t("tag.development")), label: t("tag.development") },
+  ];
+}
 
 type SortKey = "lastUsed" | "name";
 
@@ -53,6 +58,7 @@ function sortConnections(connections: SavedConnection[], sortBy: SortKey): Saved
 
 export function ConnectionsPage() {
   const { connections, isLoading, error, loadConnections } = useConnectionStore();
+  const { t } = useTranslation();
   const goTo = useNavigationStore((state) => state.goTo);
   const notifications = useNotifications();
   const startSession = useSessionStarter();
@@ -82,7 +88,8 @@ export function ConnectionsPage() {
         ...connection.tags,
       ];
       const matchesQuery = searchable.some((field) => field.toLowerCase().includes(query));
-      const matchesTag = tagFilter === ALL_TAGS || connection.tags.includes(tagFilter);
+      const isAllTags = tagFilter === ALL_TAGS;
+      const matchesTag = isAllTags || connection.tags.some((tag) => getTagTone(tag) === tagFilter);
 
       return matchesQuery && matchesTag;
     });
@@ -127,7 +134,7 @@ export function ConnectionsPage() {
       startSession(opened.sessionId, opened.connection);
       afterOpen?.();
       notifications.success(
-        "Conectado",
+        t("connections.connected"),
         `${opened.connection.name} · ${opened.connection.host}:${opened.connection.port}`,
         { icon: "plug" },
       );
@@ -135,10 +142,10 @@ export function ConnectionsPage() {
       const isPasswordMissing = caught instanceof ApiError && caught.kind === "passwordRequired";
 
       if (isPasswordMissing) {
-        notifications.info("Senha necessária", "Digite a senha para conectar.");
+        notifications.info(t("connections.passwordRequired"), t("connections.enterPassword"));
         handleEdit(connection);
       } else {
-        notifications.error("Falha na conexão", getErrorMessage(caught));
+        notifications.error(t("connections.connectionFailed"), getErrorMessage(caught));
       }
     } finally {
       setOpeningId(null);
@@ -160,31 +167,33 @@ export function ConnectionsPage() {
   const isChangePositive = (stats.queriesChangePercent ?? 0) >= 0;
   const changeSign = isChangePositive ? "+" : "-";
   const changeHint = hasChange
-    ? `${changeSign}${Math.abs(stats.queriesChangePercent ?? 0)}% vs. ontem`
-    : "sem dados de ontem";
+    ? t("stats.changeVsYesterday", {
+        change: `${changeSign}${Math.abs(stats.queriesChangePercent ?? 0)}`,
+      })
+    : t("stats.noYesterdayData");
   const homeStats: Stat[] = [
     {
-      label: "Conexões salvas",
+      label: t("stats.savedConnections"),
       value: String(connections.length).padStart(2, "0"),
-      hint: activeSession ? "1 ativa agora" : "nenhuma ativa agora",
+      hint: activeSession ? t("stats.oneActive") : t("stats.noneActive"),
       isHintHighlighted: activeSession !== null,
     },
     {
-      label: "Consultas hoje",
+      label: t("stats.queriesToday"),
       value: String(stats.queriesToday),
       hint: changeHint,
       isHintHighlighted: hasChange && isChangePositive,
     },
     {
-      label: "Linhas lidas",
-      value: formatCompactNumber(stats.rowsLast7Days),
-      hint: "últimos 7 dias",
+      label: t("stats.rowsRead"),
+      value: formatCompactNumber(stats.rowsLast7Days, t),
+      hint: t("stats.last7Days"),
       isHintHighlighted: false,
     },
     {
-      label: "Latência média",
+      label: t("stats.averageLatency"),
       value: stats.averageLatencyMs === null ? "—" : `${stats.averageLatencyMs} ms`,
-      hint: "consultas e leituras",
+      hint: t("stats.queriesAndReads"),
       isHintHighlighted: false,
     },
   ];
@@ -207,7 +216,7 @@ export function ConnectionsPage() {
     if (isLoading) return <Spinner />;
     if (error) return <ErrorMessage message={error} />;
     if (hasNoMatches) {
-      return <p className="px-2.5 py-2 text-sm text-muted">Nada encontrado para esse filtro.</p>;
+      return <p className="px-2.5 py-2 text-sm text-muted">{t("connections.noMatches")}</p>;
     }
 
     return filteredConnections.map((connection) => (
@@ -222,11 +231,14 @@ export function ConnectionsPage() {
     ));
   }
 
-  const sortLabel = sortBy === "lastUsed" ? "Ordenado por último uso" : "Ordenado por nome";
+  const isSortedByLastUse = sortBy === "lastUsed";
+  const sortLabel = isSortedByLastUse
+    ? t("connections.sortedByLastUse")
+    : t("connections.sortedByName");
 
   return (
     <AppFrame
-      crumbs={["Lume", "Conexões"]}
+      crumbs={["Lume", t("connections.crumb")]}
       activeNav="home"
       onNavigate={{ home: () => undefined }}
       background={<StarField />}
@@ -234,11 +246,11 @@ export function ConnectionsPage() {
       <div className="flex min-h-0 flex-1 gap-[22px] overflow-auto px-6 pt-[22px] pb-5">
         <section className="flex min-w-0 flex-1 animate-fade-up flex-col gap-4">
           <HomeHero
-            greeting={getGreeting(now)}
+            greeting={getGreeting(now, t)}
             savedCount={connections.length}
             lastConnectionName={hasLastConnection ? lastConnection.name : null}
             lastConnectionTimeAgo={
-              hasLastConnection ? formatTimeAgo(lastConnection.lastUsedAt) : null
+              hasLastConnection ? formatTimeAgo(lastConnection.lastUsedAt, Date.now(), t) : null
             }
             canOpenQuery={hasLastConnection && !isOpeningAny}
             onNewConnection={handleNewConnection}
@@ -248,22 +260,22 @@ export function ConnectionsPage() {
           <StatsRow stats={homeStats} />
 
           <div className="flex items-center gap-3.5 px-0.5 pt-0.5">
-            <h2 className="text-[22px] font-semibold tracking-tight">Suas conexões</h2>
+            <h2 className="text-[22px] font-semibold tracking-tight">{t("connections.title")}</h2>
             <span className="font-mono text-[11.5px] text-dim">
               {String(connections.length).padStart(2, "0")}
             </span>
             <span className="flex-1" />
             <div className="w-[220px]">
               <SearchInput
-                label="Filtrar conexões"
-                placeholder="Filtrar por nome ou host"
+                label={t("connections.filterLabel")}
+                placeholder={t("connections.filterPlaceholder")}
                 value={filter}
                 onChange={setFilter}
               />
             </div>
             <SegmentedControl
-              label="Filtrar por etiqueta"
-              options={TAG_FILTER_OPTIONS}
+              label={t("connections.filterByTag")}
+              options={buildTagFilterOptions(t)}
               value={tagFilter}
               onChange={setTagFilter}
             />
@@ -276,7 +288,7 @@ export function ConnectionsPage() {
             />
             <IconButton
               icon="link"
-              label="Importar de URL"
+              label={t("importUrl.title")}
               tone="muted"
               iconSize="md"
               onClick={() => setIsImportOpen(true)}
@@ -293,10 +305,8 @@ export function ConnectionsPage() {
                 <Icon name="plus" size="lg" strokeWidth={2} />
               </span>
               <span className="flex flex-col gap-px">
-                <span className="text-[13.5px] font-semibold">Nova conexão</span>
-                <span className="text-[11.5px] text-muted">
-                  Postgres, MySQL, SQL Server, SQLite, Mongo ou Redis
-                </span>
+                <span className="text-[13.5px] font-semibold">{t("connections.new")}</span>
+                <span className="text-[11.5px] text-muted">{t("connections.newHint")}</span>
               </span>
             </button>
             {renderSavedList()}

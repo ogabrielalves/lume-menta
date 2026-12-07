@@ -4,6 +4,7 @@ import { ErrorMessage } from "@/components/atoms/ErrorMessage";
 import { Input } from "@/components/atoms/Input";
 import { FormField } from "@/components/molecules/FormField";
 import { Modal } from "@/components/organisms/Modal";
+import { useTranslation } from "@/hooks/useTranslation";
 import type { ConnectionParams } from "@/types/generated/ConnectionParams";
 import { parseConnectionUrl } from "@/utils/connectionUrl";
 
@@ -13,6 +14,7 @@ type ImportUrlModalProps = {
 };
 
 export function ImportUrlModal({ onClose, onImport }: ImportUrlModalProps) {
+  const { t } = useTranslation();
   const [url, setUrl] = useState("");
   const [error, setError] = useState<string | null>(null);
 
@@ -20,9 +22,9 @@ export function ImportUrlModal({ onClose, onImport }: ImportUrlModalProps) {
 
   function handleSubmit() {
     try {
-      onImport(parseConnectionUrl(url));
+      onImport(parseConnectionUrl(url, t));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "URL inválida.");
+      setError(caught instanceof Error ? caught.message : t("importUrl.invalid"));
     }
   }
 
@@ -39,23 +41,23 @@ export function ImportUrlModal({ onClose, onImport }: ImportUrlModalProps) {
 
   return (
     <Modal
-      title="Importar de URL"
+      title={t("importUrl.title")}
       onClose={onClose}
       actions={
         <>
-          <Button onClick={onClose}>Cancelar</Button>
+          <Button onClick={onClose}>{t("common.cancel")}</Button>
           <Button variant="primary" disabled={!hasUrl} onClick={handleSubmit}>
-            Continuar
+            {t("common.continue")}
           </Button>
         </>
       }
     >
-      <FormField label="String de conexão" htmlFor="connection-url">
+      <FormField label={t("importUrl.label")} htmlFor="connection-url">
         <Input
           id="connection-url"
           isMono
           autoComplete="off"
-          placeholder="postgres:// ou mysql://usuario:senha@host/banco"
+          placeholder={t("importUrl.placeholder")}
           value={url}
           onChange={(event) => handleChange(event.target.value)}
           onKeyDown={(event) => handleKeyDown(event.key)}

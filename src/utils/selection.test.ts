@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { describeSelection, getSelectionBounds, isCellInBounds, sliceSelection } from "./selection";
+import {
+  describeSelectedRows,
+  describeSelection,
+  getSelectionBounds,
+  isCellInBounds,
+  sliceSelection,
+} from "./selection";
+import { createTranslator } from "./translate";
 import type { TableSelection } from "./selection";
 
 const columns = [
@@ -61,5 +68,16 @@ describe("selection", () => {
     expect(describeSelection("rows", bounds)).toBe("2 linhas");
     expect(describeSelection("columns", bounds)).toBe("3 colunas");
     expect(describeSelection("cells", bounds)).toBe("6 células");
+  });
+});
+
+describe("selection labels in English", () => {
+  it("uses English nouns", () => {
+    const t = createTranslator("en");
+    const bounds = { rowStart: 0, rowEnd: 1, columnStart: 0, columnEnd: 2 };
+
+    expect(describeSelection("rows", bounds, t)).toBe("2 rows");
+    expect(describeSelection("cells", bounds, t)).toBe("6 cells");
+    expect(describeSelectedRows(bounds, t)).toBe("Rows 1–2");
   });
 });

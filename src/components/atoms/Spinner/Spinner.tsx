@@ -1,3 +1,4 @@
+import { useTranslation } from "@/hooks/useTranslation";
 import { cx } from "@/utils/classNames";
 
 export type SpinnerSize = "md" | "lg";
@@ -12,10 +13,11 @@ const SIZE_CLASSES: Record<SpinnerSize, string> = {
 };
 
 export function Spinner({ size = "md" }: SpinnerProps) {
+  const { t } = useTranslation();
   return (
     <svg
       role="status"
-      aria-label="Carregando"
+      aria-label={t("common.loading")}
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"

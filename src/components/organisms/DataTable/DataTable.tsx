@@ -4,6 +4,7 @@ import type { CSSProperties, KeyboardEvent, MouseEvent } from "react";
 import type { Column } from "@/types/generated/Column";
 import type { TableSort } from "@/types/generated/TableSort";
 import type { JsonValue } from "@/types/generated/serde_json/JsonValue";
+import { useTranslation } from "@/hooks/useTranslation";
 import { Icon } from "../../particles/Icon";
 import { TypeGlyph } from "../../particles/TypeGlyph";
 import { cx } from "@/utils/classNames";
@@ -168,6 +169,7 @@ export function DataTable({
   foreignKeys = EMPTY_FOREIGN_KEYS,
   onOpenForeignKey,
 }: DataTableProps) {
+  const { t } = useTranslation();
   const scrollRef = useRef<HTMLDivElement>(null);
   const wasCancelledRef = useRef(false);
   const dragRef = useRef<DragState | null>(null);
@@ -341,7 +343,7 @@ export function DataTable({
                 key={column.name}
                 role="columnheader"
                 aria-selected={isColumnSelected}
-                title="Clique para selecionar · dois cliques para ajustar a largura"
+                title={t("dataTable.columnHint")}
                 onMouseDown={(event) => handleMouseDown(event, "columns", 0, columnIndex)}
                 onMouseEnter={() => handleMouseEnter(0, columnIndex)}
                 onContextMenu={(event) => handleContextMenu(event, "columns", 0, columnIndex)}
@@ -365,8 +367,8 @@ export function DataTable({
                 {onToggleSort && (
                   <button
                     type="button"
-                    aria-label={`Ordenar por ${column.name}`}
-                    title={`Ordenar por ${column.name}`}
+                    aria-label={t("dataTable.sortBy", { column: column.name })}
+                    title={t("dataTable.sortBy", { column: column.name })}
                     onMouseDown={(event) => event.stopPropagation()}
                     onDoubleClick={(event) => event.stopPropagation()}
                     onClick={() => onToggleSort(column.name)}
@@ -481,7 +483,7 @@ export function DataTable({
                         !isEditing &&
                         startEditing(rowIndex, column.name, cellToEditableText(value))
                       }
-                      title={isEditable ? "Dê dois cliques para editar" : undefined}
+                      title={isEditable ? t("dataTable.editHint") : undefined}
                       style={
                         shouldDrawEdge ? getEdgeStyle(bounds, rowIndex, columnIndex) : undefined
                       }
@@ -499,7 +501,10 @@ export function DataTable({
                       {isEditing ? (
                         <input
                           autoFocus
-                          aria-label={`Editar ${column.name} da linha ${rowNumber}`}
+                          aria-label={t("dataTable.editCell", {
+                            column: column.name,
+                            row: rowNumber,
+                          })}
                           value={draft}
                           onChange={(event) => setDraft(event.target.value)}
                           onKeyDown={handleEditKeyDown}
@@ -514,8 +519,16 @@ export function DataTable({
                           {canOpenForeignKey && (
                             <button
                               type="button"
-                              aria-label={`Abrir ${foreignKey.table} filtrando ${foreignKey.column} = ${cellToText(value)}`}
-                              title={`Abrir ${foreignKey.table} com ${foreignKey.column} = ${cellToText(value)}`}
+                              aria-label={t("dataTable.openForeignKey", {
+                                table: foreignKey.table,
+                                column: foreignKey.column,
+                                value: cellToText(value),
+                              })}
+                              title={t("dataTable.openForeignKey", {
+                                table: foreignKey.table,
+                                column: foreignKey.column,
+                                value: cellToText(value),
+                              })}
                               onMouseDown={(event) => event.stopPropagation()}
                               onDoubleClick={(event) => event.stopPropagation()}
                               onClick={(event) => {

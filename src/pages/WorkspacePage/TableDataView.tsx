@@ -21,6 +21,7 @@ import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { useTableRows } from "@/hooks/useTableRows";
 import { useActivityRecorder } from "@/hooks/useActivityRecorder";
 import { useNotifications } from "@/hooks/useNotifications";
+import { useTranslation } from "@/hooks/useTranslation";
 import * as schemaService from "@/services/schemaService";
 import { getErrorMessage } from "@/services/tauri";
 import { useTabStore } from "@/stores/tabStore";
@@ -96,6 +97,7 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
     totalRows,
   } = useTableRows(sessionId, table);
   const notifications = useNotifications();
+  const { t, locale } = useTranslation();
   const recordActivity = useActivityRecorder();
   const copyToClipboard = useCopyToClipboard();
   const [column, setColumn] = useState("");
@@ -154,9 +156,7 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
   );
   const sqlLines = useMemo(() => buildChangeSql(table, changes, engine), [table, changes, engine]);
   const isReadOnlyTable = structure !== null && !canEdit;
-  const editHint = isReadOnlyTable
-    ? "Sem chave primária: somente leitura"
-    : "Dê dois cliques em uma célula para editar · Enter confirma · Esc cancela";
+  const editHint = isReadOnlyTable ? t("tableData.readOnlyHint") : t("tableData.editHint");
 
   useEffect(() => {
     setTableDirty(table, hasChanges);
@@ -188,27 +188,33 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
   const jsonSlice = bounds ? sliceSelection(columns, rows, bounds) : null;
   const jsonData = jsonSlice ? toJsonData(jsonSlice.columns, jsonSlice.rows) : null;
   const selectedRowCount = bounds ? bounds.rowEnd - bounds.rowStart + 1 : 0;
-  const selectionLabel = bounds ? describeSelection(selectionMode, bounds) : "";
+  const selectionLabel = bounds ? describeSelection(selectionMode, bounds, t) : "";
   const canDeleteSelection = canEdit && selectionMode === "rows";
-  const deleteLabel = selectedRowCount === 1 ? "linha" : `${selectedRowCount} linhas`;
+  const isSingleRowSelected = selectedRowCount === 1;
+  const deleteLabel = isSingleRowSelected
+    ? t("tableData.deleteOne")
+    : t("tableData.deleteOther", { count: selectedRowCount });
   const menuEntries: ContextMenuEntry[] = [
-    { id: "copyJson", label: "Copiar como JSON", icon: "json" },
-    { id: "copyMarkdown", label: "Copiar como Markdown", icon: "list" },
-    { id: "copySql", label: "Copiar como SQL", icon: "code" },
-    { id: "copyText", label: "Copiar como texto", icon: "copy" },
+    { id: "copyJson", label: t("copyAs.json"), icon: "json" },
+    { id: "copyMarkdown", label: t("copyAs.markdown"), icon: "list" },
+    { id: "copySql", label: t("copyAs.sql"), icon: "code" },
+    { id: "copyText", label: t("copyAs.text"), icon: "copy" },
     ...(canDeleteSelection
       ? [
           "separator" as const,
           {
             id: "delete",
-            label: `Deletar ${deleteLabel}`,
+            label: deleteLabel,
             icon: "trash" as const,
             isDanger: true,
           },
         ]
       : []),
   ];
-  const menuTitle = `${selectionLabel} ${selectionLabel.startsWith("1 ") ? "selecionada" : "selecionadas"}`;
+  const isSingleSelection = selectionLabel.startsWith("1 ");
+  const menuTitle = isSingleSelection
+    ? t("selection.selectedOne", { label: selectionLabel })
+    : t("selection.selectedOther", { label: selectionLabel });
   const isNullOperator = OPERATORS_WITHOUT_VALUE.includes(operator);
   const isListOperator = LIST_OPERATORS.includes(operator);
   const hasFilterValue = value.trim().length > 0;
@@ -221,14 +227,11 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
   const firstRowNumber = page * PAGE_SIZE + 1;
   const lastRowNumber = page * PAGE_SIZE + rows.length;
   const statusLabel = isLoading
-    ? "Atualizando…"
-    : `Atualizado às ${new Date(loadedAt).toLocaleTimeString("pt-BR")}`;
+    ? t("tableData.refreshing")
+    : t("tableData.updatedAt", { time: new Date(loadedAt).toLocaleTimeString(locale) });
 
   function warnAboutPendingChanges() {
-    notifications.warning(
-      "Alterações pendentes",
-      "Aplique ou descarte as alterações antes de recarregar os dados.",
-    );
+    notifications.warning(t("tableData.pendingTitle"), t("tableData.pendingMessage"));
   }
 
   function handleOpenForeignKey(target: ForeignKeyTarget, value: JsonValue) {
@@ -271,13 +274,13 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
       setIsSqlOpen(false);
       recordActivity({ kind: "apply", subject: table, rows: appliedCount });
       await reload();
-      notifications.success(
-        "Alterações aplicadas",
-        `${appliedCount} ${appliedCount === 1 ? "célula atualizada" : "células atualizadas"} em ${table}.`,
-        { icon: "applied" },
-      );
+      const isSingleApplied = appliedCount === 1;
+      const appliedMessage = isSingleApplied
+        ? t("tableData.appliedOne", { count: appliedCount, table })
+        : t("tableData.appliedOther", { count: appliedCount, table });
+      notifications.success(t("tableData.applied"), appliedMessage, { icon: "applied" });
     } catch (caught) {
-      notifications.error("Não foi possível aplicar", getErrorMessage(caught));
+      notifications.error(t("tableData.applyFailed"), getErrorMessage(caught));
     } finally {
       setIsApplying(false);
     }
@@ -308,22 +311,31 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
     const slice = sliceSelection(columns, rows, bounds);
 
     if (id === "copyJson") {
-      void copyToClipboard(toJson(slice.columns, slice.rows), `${selectionLabel} em JSON.`);
+      void copyToClipboard(
+        toJson(slice.columns, slice.rows),
+        t("copyAs.jsonDone", { label: selectionLabel }),
+      );
     }
 
     if (id === "copyMarkdown") {
-      void copyToClipboard(toMarkdown(slice.columns, slice.rows), `${selectionLabel} em Markdown.`);
+      void copyToClipboard(
+        toMarkdown(slice.columns, slice.rows),
+        t("copyAs.markdownDone", { label: selectionLabel }),
+      );
     }
 
     if (id === "copySql") {
       void copyToClipboard(
         toInsertSql(table, slice.columns, slice.rows, engine),
-        `${selectionLabel} em SQL.`,
+        t("copyAs.sqlDone", { label: selectionLabel }),
       );
     }
 
     if (id === "copyText") {
-      void copyToClipboard(toPlainText(slice.rows), `${selectionLabel} como texto.`);
+      void copyToClipboard(
+        toPlainText(slice.rows),
+        t("copyAs.textDone", { label: selectionLabel }),
+      );
     }
 
     if (id === "delete") {
@@ -346,13 +358,13 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
       setIsConfirmingDelete(false);
       setSelection(FIRST_ROW_SELECTION);
       await reload();
-      notifications.success(
-        "Linhas excluídas",
-        `${deletedCount} ${deletedCount === 1 ? "linha excluída" : "linhas excluídas"} de ${table}.`,
-        { icon: "applied" },
-      );
+      const isSingleDeleted = deletedCount === 1;
+      const deletedMessage = isSingleDeleted
+        ? t("tableData.deletedOne", { count: deletedCount, table })
+        : t("tableData.deletedOther", { count: deletedCount, table });
+      notifications.success(t("tableData.deleted"), deletedMessage, { icon: "applied" });
     } catch (caught) {
-      notifications.error("Não foi possível excluir", getErrorMessage(caught));
+      notifications.error(t("connectionForm.deleteFailed"), getErrorMessage(caught));
     } finally {
       setIsDeleting(false);
     }
@@ -361,7 +373,7 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
   function handleCopyJson() {
     if (!jsonData) return;
 
-    void copyToClipboard(JSON.stringify(jsonData, null, 2), "JSON copiado.");
+    void copyToClipboard(JSON.stringify(jsonData, null, 2), t("copyAs.jsonCopied"));
   }
 
   function handleGoToLastPage() {
@@ -391,7 +403,7 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
           <ErrorMessage message={error} />
         </div>
       );
-    if (hasNoRows) return <EmptyState message="Nenhuma linha encontrada." />;
+    if (hasNoRows) return <EmptyState message={t("tableData.noRows")} />;
 
     return (
       <DataTable
@@ -413,7 +425,7 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
 
   const jsonPanel = isJsonOpen ? (
     <JsonViewer
-      rowLabel={bounds ? describeSelectedRows(bounds) : null}
+      rowLabel={bounds ? describeSelectedRows(bounds, t) : null}
       data={jsonData}
       onCopy={handleCopyJson}
       onClose={() => setIsJsonOpen(false)}
@@ -432,7 +444,7 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
         <h1 className="mr-2 text-[17px] font-bold tracking-tight">{table}</h1>
         <span className="order-last basis-full text-xs text-dim">{editHint}</span>
         <Select
-          label="Coluna"
+          label={t("tableData.column")}
           value={selectedColumn ?? ""}
           onChange={setColumn}
           variant="surface"
@@ -443,7 +455,7 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
           ))}
         </Select>
         <Select
-          label="Operador"
+          label={t("tableData.operator")}
           value={operator}
           onChange={(next) => setOperator(next as FilterOperator)}
           variant="surface"
@@ -457,8 +469,10 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
         <div className="min-w-48 flex-1">
           <Input
             variant="surface"
-            aria-label="Valor do filtro"
-            placeholder={isListOperator ? "valor1, valor2, valor3" : "Valor"}
+            aria-label={t("tableData.filterValue")}
+            placeholder={
+              isListOperator ? t("tableData.listPlaceholder") : t("tableData.valuePlaceholder")
+            }
             value={value}
             disabled={isNullOperator}
             onChange={(event) => setValue(event.target.value)}
@@ -466,7 +480,7 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
         </div>
         <Button type="submit" variant="primary" disabled={isLoading}>
           <Icon name="filter" />
-          Filtrar
+          {t("tableData.filter")}
         </Button>
       </form>
 
@@ -477,15 +491,18 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
       <footer className="flex shrink-0 flex-wrap items-center gap-4 border-t border-line bg-panel px-5 py-2.5">
         <span className="font-mono text-xs text-fg-soft">
           {hasNoRows ? (
-            "0 linhas"
+            t("selection.rowOther", { count: 0 })
           ) : (
             <>
-              Linhas{" "}
+              {t("tableData.rows")}{" "}
               <strong className="font-semibold">
                 {firstRowNumber}–{lastRowNumber}
               </strong>
               {totalRows !== null && (
-                <span className="text-muted"> de {totalRows.toLocaleString("pt-BR")}</span>
+                <span className="text-muted">
+                  {" "}
+                  {t("pagination.of")} {totalRows.toLocaleString(locale)}
+                </span>
               )}
             </>
           )}
@@ -503,7 +520,7 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
             onApply={() => void handleApply()}
           />
         ) : (
-          <span className="text-xs text-dim">Nenhuma alteração pendente</span>
+          <span className="text-xs text-dim">{t("tableData.noPending")}</span>
         )}
         <Pagination
           page={page + 1}
@@ -521,9 +538,9 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
           onClick={() => setIsJsonOpen(!isJsonOpen)}
         >
           <Icon name="braces" />
-          Ver em JSON
+          {t("query.viewJson")}
         </Button>
-        <IconButton icon="refresh" label="Recarregar dados" onClick={handleReload} />
+        <IconButton icon="refresh" label={t("tableData.reload")} onClick={handleReload} />
       </footer>
       {menu && (
         <ContextMenu
@@ -538,29 +555,28 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
 
       {isConfirmingDelete && (
         <Modal
-          title={`Deletar ${deleteLabel}?`}
+          title={`${deleteLabel}?`}
           onClose={() => setIsConfirmingDelete(false)}
           actions={
             <>
               <Button onClick={() => setIsConfirmingDelete(false)} disabled={isDeleting}>
-                Cancelar
+                {t("common.cancel")}
               </Button>
               <Button
                 variant="danger"
                 isLoading={isDeleting}
                 onClick={() => void handleConfirmDelete()}
               >
-                Deletar
+                {t("tableData.delete")}
               </Button>
             </>
           }
         >
           <p className="text-sm text-fg-soft">
-            {selectedRowCount === 1
-              ? "A linha selecionada será excluída"
-              : "As linhas selecionadas serão excluídas"}{" "}
-            de <strong className="font-mono text-fg">{table}</strong>. Essa ação não pode ser
-            desfeita.
+            {isSingleRowSelected
+              ? t("tableData.deleteConfirmOne")
+              : t("tableData.deleteConfirmOther")}{" "}
+            <strong className="font-mono text-fg">{table}</strong>. {t("tableAction.irreversible")}
           </p>
         </Modal>
       )}
