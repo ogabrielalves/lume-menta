@@ -5,7 +5,7 @@ import { TopBar } from "@/components/organisms/TopBar";
 import { AppShell } from "@/components/templates/AppShell";
 import { useThemeStore } from "@/stores/themeStore";
 
-export type NavId = "home" | "tables" | "queries" | "saved" | "structure" | "diagram";
+export type NavId = "home" | "tables" | "saved" | "structure" | "diagram";
 
 export type AppFrameProps = {
   crumbs: string[];
@@ -20,7 +20,6 @@ export type AppFrameProps = {
 const NAV_ITEMS: { id: NavId; icon: NavRailItem["icon"]; label: string }[] = [
   { id: "home", icon: "home", label: "Início" },
   { id: "tables", icon: "tables", label: "Tabelas" },
-  { id: "queries", icon: "code", label: "Consultas" },
   { id: "saved", icon: "book", label: "Consultas salvas" },
   { id: "structure", icon: "columns", label: "Estrutura" },
   { id: "diagram", icon: "diagram", label: "Diagrama" },

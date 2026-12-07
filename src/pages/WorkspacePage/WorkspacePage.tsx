@@ -300,17 +300,14 @@ export function WorkspacePage() {
 
   const activeTableTab = activeTab?.kind === "table" ? activeTab : null;
   const firstTableTab = tabs.find((tab) => tab.kind === "table");
-  const firstQueryTab = tabs.find((tab) => tab.kind === "query");
   const activeNav =
-    activeTab?.kind === "query"
-      ? "queries"
-      : activeTableTab?.view === "structure"
-        ? "structure"
-        : activeTableTab?.view === "diagram"
-          ? "diagram"
-          : activeTableTab
-            ? "tables"
-            : null;
+    activeTableTab?.view === "structure"
+      ? "structure"
+      : activeTableTab?.view === "diagram"
+        ? "diagram"
+        : activeTableTab
+          ? "tables"
+          : null;
 
   function handleShowTables() {
     setIsSavedOpen(false);
@@ -321,15 +318,9 @@ export function WorkspacePage() {
     }
   }
 
-  function handleShowQueries() {
-    if (firstQueryTab) selectTab(firstQueryTab.id);
-    else openQuery();
-  }
-
   const onNavigate = {
     home: () => void handleExit(),
     tables: handleShowTables,
-    queries: handleShowQueries,
     saved: () => setIsSavedOpen(!isSavedOpen),
     structure: activeTableTab ? () => setTableView(activeTableTab.id, "structure") : undefined,
     diagram: activeTableTab ? () => setTableView(activeTableTab.id, "diagram") : undefined,
