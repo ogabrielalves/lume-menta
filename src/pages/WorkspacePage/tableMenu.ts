@@ -1,5 +1,6 @@
 import type { ContextMenuEntry } from "@/components/organisms/ContextMenu";
 import type { Translate } from "@/utils/translate";
+import { isCassandra } from "@/utils/sql";
 
 export type TableMenuAction =
   | "data"
@@ -29,7 +30,15 @@ export function buildViewMenuEntries(t: Translate): ContextMenuEntry[] {
   ];
 }
 
-export function buildTableMenuEntries(t: Translate): ContextMenuEntry[] {
+export function buildTableMenuEntries(t: Translate, engine: string): ContextMenuEntry[] {
+  const schemaEntries: ContextMenuEntry[] = isCassandra(engine)
+    ? []
+    : [
+        "separator",
+        { id: "rename", label: t("tableAction.rename"), icon: "pencil" },
+        { id: "duplicate", label: t("tableMenu.duplicate"), icon: "duplicate" },
+      ];
+
   return [
     { id: "data", label: t("tableMenu.data"), icon: "table" },
     { id: "structure", label: t("tableMenu.structure"), icon: "list" },
@@ -42,9 +51,7 @@ export function buildTableMenuEntries(t: Translate): ContextMenuEntry[] {
     "separator",
     { id: "create", label: "SQL: Create", isMono: true },
     { id: "selectTop", label: "SQL: Select Top", isMono: true },
-    "separator",
-    { id: "rename", label: t("tableAction.rename"), icon: "pencil" },
-    { id: "duplicate", label: t("tableMenu.duplicate"), icon: "duplicate" },
+    ...schemaEntries,
     "separator",
     { id: "truncate", label: t("tableMenu.truncate"), icon: "trash", isDanger: true },
     { id: "drop", label: t("tableMenu.drop"), icon: "close", isDanger: true },

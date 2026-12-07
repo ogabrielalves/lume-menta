@@ -193,7 +193,12 @@ pub async fn open_saved_connection(
     } else {
         None
     };
-    let password = stored.ok_or(AppError::PasswordRequired)?;
+    let is_anonymous = connection.user.is_empty();
+    let password = match stored {
+        Some(password) => password,
+        None if is_anonymous => String::new(),
+        None => return Err(AppError::PasswordRequired),
+    };
     let ssh_secret = connection_store::stored_ssh_secret(id).unwrap_or_default();
     let needs_ssh_password = connection.ssh.is_enabled
         && connection.ssh.auth_method == SshAuthMethod::Password

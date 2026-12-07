@@ -18,9 +18,14 @@ const TOKEN_PATTERN =
   /(--[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|('(?:[^']|'')*'?)|("(?:[^"]|"")*"?)|(\b\d+(?:\.\d+)?\b)|([A-Za-z_][A-Za-z0-9_]*)|(\s+|.)/g;
 
 const MYSQL_ENGINE = "mysql";
+const CASSANDRA_ENGINE = "cassandra";
 
 export function isMysql(engine: string): boolean {
   return engine === MYSQL_ENGINE;
+}
+
+export function isCassandra(engine: string): boolean {
+  return engine === CASSANDRA_ENGINE;
 }
 
 export function isSqlKeyword(word: string): boolean {
@@ -28,7 +33,9 @@ export function isSqlKeyword(word: string): boolean {
 }
 
 export function getDefaultSchema(engine: string, database: string): string {
-  return isMysql(engine) ? database : DEFAULT_SCHEMA;
+  const isSchemaTheDatabase = isMysql(engine) || isCassandra(engine);
+
+  return isSchemaTheDatabase ? database : DEFAULT_SCHEMA;
 }
 
 export function quoteIdentifier(identifier: string, engine = "postgresql"): string {
@@ -61,6 +68,14 @@ export function functionDefinitionSql(schema: string, name: string, engine = "po
   const schemaLiteral = quoteLiteral(schema);
   const nameLiteral = quoteLiteral(name);
 
+  if (isCassandra(engine)) {
+    return [
+      "SELECT function_name, argument_names, argument_types, return_type, language, body",
+      "FROM system_schema.functions",
+      `WHERE keyspace_name = ${schemaLiteral} AND function_name = ${nameLiteral};`,
+    ].join("\n");
+  }
+
   if (isMysql(engine)) {
     return [
       "SELECT routine_type, routine_name, routine_definition AS definition",
@@ -80,6 +95,14 @@ export function functionDefinitionSql(schema: string, name: string, engine = "po
 export function triggerDefinitionSql(schema: string, name: string, engine = "postgresql"): string {
   const schemaLiteral = quoteLiteral(schema);
   const nameLiteral = quoteLiteral(name);
+
+  if (isCassandra(engine)) {
+    return [
+      "SELECT table_name, trigger_name, options",
+      "FROM system_schema.triggers",
+      `WHERE keyspace_name = ${schemaLiteral} AND trigger_name = ${nameLiteral} ALLOW FILTERING;`,
+    ].join("\n");
+  }
 
   if (isMysql(engine)) {
     return `SHOW CREATE TRIGGER ${quoteIdentifier(schema, engine)}.${quoteIdentifier(name, engine)};`;

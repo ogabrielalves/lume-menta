@@ -34,7 +34,7 @@ Ele é feito com Tauri, então é pequeno e rápido, e usa Rust por baixo para f
 
 O projeto é de código aberto e gratuito. A ideia é ser uma alternativa livre às ferramentas pagas do mercado, feita pela comunidade e para a comunidade.
 
-> Por enquanto o PostgreSQL é o único banco que conecta de verdade. MySQL, SQL Server, SQLite, MongoDB e Redis já aparecem na hora de criar uma conexão, mas os drivers ainda estão a caminho.
+> Por enquanto PostgreSQL, MySQL e Cassandra conectam de verdade. SQL Server, SQLite, MongoDB e Redis já aparecem na hora de criar uma conexão, mas os drivers ainda estão a caminho.
 
 ## ✨ O que já dá pra fazer
 

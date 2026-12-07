@@ -34,7 +34,7 @@ It is built with Tauri, so it is small and fast, and it uses Rust under the hood
 
 The project is free and open source. The goal is to be a community-driven alternative to the paid database tools out there.
 
-> For now PostgreSQL is the only database that actually connects. MySQL, SQL Server, SQLite, MongoDB and Redis already show up when you create a connection, but their drivers are still on the way.
+> For now PostgreSQL, MySQL and Cassandra actually connect. SQL Server, SQLite, MongoDB and Redis already show up when you create a connection, but their drivers are still on the way.
 
 ## ✨ What you can do today
 

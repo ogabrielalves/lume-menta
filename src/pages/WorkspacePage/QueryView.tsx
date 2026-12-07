@@ -2,6 +2,7 @@ import { buildColumnNameEntries } from "./columnMenu";
 import { buildTableCompletions } from "@/utils/autocomplete";
 import { useState } from "react";
 import type { TableSelection } from "@/utils/selection";
+import { isCassandra } from "@/utils/sql";
 import { Badge } from "@/components/atoms/Badge";
 import { Button } from "@/components/atoms/Button";
 import { EmptyState } from "@/components/atoms/EmptyState";
@@ -116,6 +117,8 @@ export function QueryView({
       : [];
   const columnEntries = isColumnSelection ? buildColumnNameEntries(selectedColumnNames, t) : [];
 
+  const hasAffectedCount = !isCassandra(engine);
+
   function handleMenuSelect(id: string) {
     setMenu(null);
 
@@ -214,6 +217,10 @@ export function QueryView({
       );
     if (!result) return <EmptyState message={t("query.emptyResult")} />;
     if (!hasColumns) {
+      if (!hasAffectedCount) {
+        return <p className="p-6 text-fg-soft">{t("query.commandDone")}</p>;
+      }
+
       const isSingleAffected = result.affectedRows === 1;
       const affected = isSingleAffected
         ? t("query.affectedOne", { count: result.affectedRows })
@@ -297,7 +304,8 @@ export function QueryView({
           )}
           {result && (
             <span className="font-mono text-xs text-dim">
-              {t("query.affectedShort", { count: result.affectedRows })} · {result.elapsedMs} ms
+              {hasAffectedCount && `${t("query.affectedShort", { count: result.affectedRows })} · `}
+              {result.elapsedMs} ms
               {result.hasMore ? ` · ${t("query.hasMore")}` : ""}
             </span>
           )}

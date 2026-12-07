@@ -1,6 +1,7 @@
 import type { Column } from "@/types/generated/Column";
 import type { JsonValue } from "@/types/generated/serde_json/JsonValue";
-import { quoteIdentifier } from "./sql";
+import { toCqlLiteral } from "./cql";
+import { isCassandra, quoteIdentifier } from "./sql";
 import { cellToText, coerceCellValue } from "./value";
 
 const CSV_SPECIAL_CHARACTERS = /[",\n\r;]/;
@@ -85,7 +86,13 @@ export function toInsertSql(
   return rows
     .map((row) => {
       const values = row
-        .map((cell, index) => toSqlLiteral(coerceCellValue(cell, columns[index].typeName)))
+        .map((cell, index) => {
+          const { typeName } = columns[index];
+
+          return isCassandra(engine)
+            ? toCqlLiteral(cell, typeName)
+            : toSqlLiteral(coerceCellValue(cell, typeName));
+        })
         .join(", ");
 
       return `INSERT INTO ${quoteIdentifier(table, engine)} (${columnList}) VALUES (${values});`;

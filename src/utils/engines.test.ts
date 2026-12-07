@@ -10,6 +10,7 @@ describe("engines", () => {
       "postgresql",
       "sqlserver",
       "sqlite",
+      "cassandra",
     ]);
   });
 

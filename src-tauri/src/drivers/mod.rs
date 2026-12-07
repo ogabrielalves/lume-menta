@@ -1,3 +1,5 @@
+mod cassandra;
+mod cassandra_values;
 mod mysql;
 mod postgres;
 
@@ -11,6 +13,7 @@ use crate::models::{
     TableFilter, TableSort, TableStructure,
 };
 
+pub use cassandra::CassandraDriver;
 pub use mysql::MySqlDriver;
 pub use postgres::PostgresDriver;
 
@@ -56,16 +59,18 @@ pub trait DatabaseDriver: Send + Sync {
 
 const POSTGRES_ENGINE: &str = "postgresql";
 const MYSQL_ENGINE: &str = "mysql";
+const CASSANDRA_ENGINE: &str = "cassandra";
 
 pub fn ensure_supported(engine: &str) -> Result<(), AppError> {
-    let is_supported = engine == POSTGRES_ENGINE || engine == MYSQL_ENGINE;
+    let supported_engines = [POSTGRES_ENGINE, MYSQL_ENGINE, CASSANDRA_ENGINE];
+    let is_supported = supported_engines.contains(&engine);
 
     if is_supported {
         return Ok(());
     }
 
     Err(AppError::InvalidInput(format!(
-        "O driver de {engine} ainda não está disponível. Por enquanto só PostgreSQL e MySQL conectam."
+        "O driver de {engine} ainda não está disponível. Por enquanto só PostgreSQL, MySQL e Cassandra conectam."
     )))
 }
 
@@ -75,6 +80,13 @@ pub async fn connect(params: &ConnectionParams) -> Result<Arc<dyn DatabaseDriver
 
     if is_mysql {
         let driver = MySqlDriver::connect(params).await?;
+        return Ok(Arc::new(driver));
+    }
+
+    let is_cassandra = params.engine == CASSANDRA_ENGINE;
+
+    if is_cassandra {
+        let driver = CassandraDriver::connect(params).await?;
         return Ok(Arc::new(driver));
     }
 

@@ -20,6 +20,7 @@ import type { ConnectionParams } from "@/types/generated/ConnectionParams";
 import type { SavedConnection } from "@/types/generated/SavedConnection";
 import { CONNECTION_COLORS } from "@/utils/constants";
 import { getEngineInfo } from "@/utils/engines";
+import { isCassandra } from "@/utils/sql";
 import type { DatabaseEngine } from "@/utils/engines";
 import { Icon } from "@/components/particles/Icon";
 import { DatabaseIcon } from "@/components/particles/DatabaseIcon";
@@ -95,6 +96,7 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
   const hasStoredSshSecret = isSaved && values.shouldSavePassword;
   const eyebrow = editing ? t("connectionForm.editEyebrow") : t("connectionForm.step");
   const connectionString = buildConnectionString(engine, values);
+  const databaseLabel = isCassandra(engine) ? "Keyspace" : t("connectionForm.database");
 
   function goBack() {
     goTo({ name: "connections" });
@@ -298,7 +300,7 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
                       />
                     </FormField>
                   </div>
-                  <FormField label={t("connectionForm.database")} htmlFor="database">
+                  <FormField label={databaseLabel} htmlFor="database">
                     <Input
                       variant="form"
                       id="database"

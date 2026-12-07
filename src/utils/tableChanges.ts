@@ -1,4 +1,5 @@
-import { isMysql, quoteIdentifier } from "./sql";
+import { toCqlLiteral } from "./cql";
+import { isCassandra, isMysql, quoteIdentifier } from "./sql";
 import type { Column } from "@/types/generated/Column";
 import type { RowInsert } from "@/types/generated/RowInsert";
 import type { RowKey } from "@/types/generated/RowKey";
@@ -89,16 +90,28 @@ function formatLiteral(value: string): string {
   return `'${value.replace(/'/g, "''")}'`;
 }
 
+function formatValue(value: string, column: string, columns: Column[], engine: string): string {
+  const typeName = columns.find((item) => item.name === column)?.typeName ?? "text";
+
+  return isCassandra(engine) ? toCqlLiteral(value, typeName) : formatLiteral(value);
+}
+
 export function buildChangeSql(
   table: string,
   changes: RowChange[],
   engine = "postgresql",
+  columns: Column[] = [],
 ): string[] {
   return changes.map((change) => {
     const conditions = change.key
-      .map((key) => `${formatIdentifier(key.column, engine)} = ${formatLiteral(key.value)}`)
+      .map((key) => {
+        const literal = formatValue(key.value, key.column, columns, engine);
+
+        return `${formatIdentifier(key.column, engine)} = ${literal}`;
+      })
       .join(" AND ");
-    const value = change.value === null ? "NULL" : formatLiteral(change.value);
+    const value =
+      change.value === null ? "NULL" : formatValue(change.value, change.column, columns, engine);
 
     return `UPDATE ${formatIdentifier(table, engine)} SET ${formatIdentifier(change.column, engine)} = ${value} WHERE ${conditions};`;
   });
@@ -127,6 +140,7 @@ export function buildInsertSql(
   table: string,
   inserts: RowInsert[],
   engine = "postgresql",
+  columns: Column[] = [],
 ): string[] {
   const tableName = formatIdentifier(table, engine);
   const emptyInsert = isMysql(engine)
@@ -140,7 +154,9 @@ export function buildInsertSql(
 
     const names = insert.values.map((item) => formatIdentifier(item.column, engine)).join(", ");
     const values = insert.values
-      .map((item) => (item.value === null ? "NULL" : formatLiteral(item.value)))
+      .map((item) =>
+        item.value === null ? "NULL" : formatValue(item.value, item.column, columns, engine),
+      )
       .join(", ");
 
     return `INSERT INTO ${tableName} (${names}) VALUES (${values});`;

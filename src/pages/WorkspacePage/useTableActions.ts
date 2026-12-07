@@ -8,7 +8,13 @@ import { useNotifications } from "@/hooks/useNotifications";
 import { useSqlContext } from "@/hooks/useSqlContext";
 import { useTranslation } from "@/hooks/useTranslation";
 import { downloadTextFile, toCsv } from "@/utils/export";
-import { duplicateTableSql, formatSql, quoteIdentifier, viewDefinitionSql } from "@/utils/sql";
+import {
+  duplicateTableSql,
+  formatSql,
+  isCassandra,
+  quoteIdentifier,
+  viewDefinitionSql,
+} from "@/utils/sql";
 import type { TableMenuAction } from "./tableMenu";
 
 const EXPORT_ROW_LIMIT = 100000;
@@ -57,6 +63,11 @@ export function useTableActions(
   }
 
   async function openViewDefinition(view: string) {
+    if (isCassandra(engine)) {
+      openQuery(await schemaService.getTableDdl(sessionId, schema, view));
+      return;
+    }
+
     const result = await runStatement(viewDefinitionSql(schema, view, engine));
     const definition = result.rows[0]?.[0];
     const hasDefinition = typeof definition === "string";

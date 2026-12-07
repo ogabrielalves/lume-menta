@@ -50,6 +50,7 @@ import {
   toRowInserts,
   toRowKeys,
 } from "@/utils/tableChanges";
+import { isCassandra } from "@/utils/sql";
 import type { PendingEdits, PendingValue } from "@/utils/tableChanges";
 
 type RowMenuState = { x: number; y: number };
@@ -77,6 +78,15 @@ const OPERATORS: { value: FilterOperator; label: string }[] = [
   { value: "isNotNull", label: "is not null" },
 ];
 
+const CASSANDRA_OPERATORS: FilterOperator[] = [
+  "equals",
+  "like",
+  "lessThan",
+  "lessThanOrEqual",
+  "greaterThan",
+  "greaterThanOrEqual",
+  "in",
+];
 const OPERATORS_WITHOUT_VALUE: FilterOperator[] = ["isNull", "isNotNull"];
 const LIST_OPERATORS: FilterOperator[] = ["in", "notIn"];
 const FIRST_ROW_SELECTION: TableSelection = {
@@ -180,9 +190,16 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
   );
   const pendingCount = changes.length + inserts.length;
   const sqlLines = useMemo(
-    () => [...buildChangeSql(table, changes, engine), ...buildInsertSql(table, inserts, engine)],
-    [table, changes, inserts, engine],
+    () => [
+      ...buildChangeSql(table, changes, engine, columns),
+      ...buildInsertSql(table, inserts, engine, columns),
+    ],
+    [table, changes, inserts, engine, columns],
   );
+  const canSort = !isCassandra(engine);
+  const operators = isCassandra(engine)
+    ? OPERATORS.filter((item) => CASSANDRA_OPERATORS.includes(item.value))
+    : OPERATORS;
   const isReadOnlyTable = structure !== null && !canEdit;
   const editHint = isReadOnlyTable ? t("tableData.readOnlyHint") : t("tableData.editHint");
 
@@ -564,7 +581,7 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
         pendingValues={edits}
         onEditCell={handleEditCell}
         sort={sort}
-        onToggleSort={toggleSort}
+        onToggleSort={canSort ? toggleSort : undefined}
         foreignKeys={foreignKeys}
         onOpenForeignKey={handleOpenForeignKey}
       />
@@ -608,7 +625,7 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
           onChange={(next) => setOperator(next as FilterOperator)}
           variant="surface"
         >
-          {OPERATORS.map((item) => (
+          {operators.map((item) => (
             <option key={item.value} value={item.value}>
               {item.label}
             </option>

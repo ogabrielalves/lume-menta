@@ -1,6 +1,7 @@
 import type { MessageKey } from "@/locales";
 
-export type DatabaseEngine = "mongodb" | "redis" | "mysql" | "postgresql" | "sqlserver" | "sqlite";
+export type DatabaseEngine =
+  "mongodb" | "redis" | "mysql" | "postgresql" | "sqlserver" | "sqlite" | "cassandra";
 
 export type EngineInfo = {
   engine: DatabaseEngine;
@@ -67,12 +68,21 @@ export const ENGINES: EngineInfo[] = [
     category: "engine.relationalFile",
     driver: "sqlx",
   },
+  {
+    engine: "cassandra",
+    name: "Cassandra",
+    defaultPort: 9042,
+    userPlaceholder: "cassandra",
+    isFileBased: false,
+    category: "engine.wideColumn",
+    driver: "scylla",
+  },
 ];
 
 export const DEFAULT_ENGINE: DatabaseEngine = "postgresql";
 export const DEFAULT_SSH_PORT = 22;
 
-const AVAILABLE_ENGINES: DatabaseEngine[] = ["postgresql", "mysql"];
+const AVAILABLE_ENGINES: DatabaseEngine[] = ["postgresql", "mysql", "cassandra"];
 
 export function isEngineAvailable(engine: DatabaseEngine): boolean {
   return AVAILABLE_ENGINES.includes(engine);

@@ -1,3 +1,4 @@
+import cassandraUrl from "@/assets/databases/cassandra.svg";
 import mongodbUrl from "@/assets/databases/mongodb.svg";
 import mysqlUrl from "@/assets/databases/mysql.svg";
 import postgresUrl from "@/assets/databases/postgres.svg";
@@ -20,6 +21,7 @@ const ICON_URLS: Record<DatabaseEngine, string> = {
   postgresql: postgresUrl,
   sqlserver: sqlserverUrl,
   sqlite: sqliteUrl,
+  cassandra: cassandraUrl,
 };
 
 export function DatabaseIcon({ engine, size }: DatabaseIconProps) {

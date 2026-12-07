@@ -496,7 +496,9 @@ export function WorkspacePage() {
               title={menu.table}
               x={menu.x}
               y={menu.y}
-              entries={menu.kind === "view" ? buildViewMenuEntries(t) : buildTableMenuEntries(t)}
+              entries={
+                menu.kind === "view" ? buildViewMenuEntries(t) : buildTableMenuEntries(t, engine)
+              }
               onSelect={handleMenuSelect}
               onClose={() => setMenu(null)}
             />
