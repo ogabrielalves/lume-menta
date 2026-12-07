@@ -15,8 +15,8 @@ use super::DatabaseDriver;
 use crate::error::AppError;
 use crate::models::{
     Column, ColumnInfo, ConnectionParams, Diagram, DiagramColumn, DiagramTable, FilterOperator,
-    IndexInfo, QueryResult, Relation, RowChange, RowKey, TableFilter, TableSort, TableStructure,
-    TriggerInfo,
+    IndexInfo, ObjectKind, QueryResult, Relation, RowChange, RowKey, SchemaObject, TableFilter,
+    TableSort, TableStructure, TriggerInfo,
 };
 
 const MAX_CONNECTIONS: u32 = 5;
@@ -663,17 +663,21 @@ impl DatabaseDriver for PostgresDriver {
         })
     }
 
-    async fn list_tables(&self, schema: &str) -> Result<Vec<String>, AppError> {
-        let tables = sqlx::query_scalar(
-            "select table_name::text from information_schema.tables \
-             where table_schema = $1 and table_type in ('BASE TABLE','VIEW','FOREIGN') \
-             order by table_name",
+    async fn list_objects(&self, schema: &str) -> Result<Vec<SchemaObject>, AppError> {
+        let rows: Vec<(String, String)> = sqlx::query_as(
+            "select c.relname::text, c.relkind::text from pg_class c \
+             join pg_namespace n on n.oid = c.relnamespace \
+             where n.nspname = $1 and c.relkind in ('r','p','v','m','f') \
+             union \
+             select p.proname::text, 'fn' from pg_proc p \
+             join pg_namespace n on n.oid = p.pronamespace \
+             where n.nspname = $1 and p.prokind in ('f','p')",
         )
         .bind(schema)
         .fetch_all(&self.pool)
         .await?;
 
-        Ok(tables)
+        Ok(sort_objects(rows))
     }
 
     async fn count_rows(
@@ -998,10 +1002,48 @@ impl DatabaseDriver for PostgresDriver {
     }
 }
 
+fn object_kind(pg_kind: &str) -> ObjectKind {
+    match pg_kind {
+        "fn" => ObjectKind::Function,
+        "v" | "m" => ObjectKind::View,
+        _ => ObjectKind::Table,
+    }
+}
+
+fn sort_objects(rows: Vec<(String, String)>) -> Vec<SchemaObject> {
+    let mut objects: Vec<SchemaObject> = rows
+        .into_iter()
+        .map(|(name, pg_kind)| SchemaObject {
+            kind: object_kind(&pg_kind),
+            name,
+        })
+        .collect();
+
+    objects.sort_by(|a, b| (a.kind as u8, &a.name).cmp(&(b.kind as u8, &b.name)));
+    objects
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::models::SshSettings;
+
+    #[test]
+    fn sorts_tables_then_views_then_functions() {
+        let rows = vec![
+            ("uuid_nil".to_string(), "fn".to_string()),
+            ("users_view".to_string(), "v".to_string()),
+            ("users".to_string(), "r".to_string()),
+            ("accounts".to_string(), "f".to_string()),
+        ];
+
+        let objects = sort_objects(rows);
+        let names: Vec<&str> = objects.iter().map(|object| object.name.as_str()).collect();
+
+        assert_eq!(names, ["accounts", "users", "users_view", "uuid_nil"]);
+        assert_eq!(objects[2].kind, ObjectKind::View);
+        assert_eq!(objects[3].kind, ObjectKind::Function);
+    }
 
     fn names(values: &[&str]) -> Vec<String> {
         values.iter().map(|value| value.to_string()).collect()

@@ -21,6 +21,9 @@ import { useNavigationStore } from "@/stores/navigationStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useTabStore } from "@/stores/tabStore";
 import { cx } from "@/utils/classNames";
+import { DEFAULT_SCHEMA } from "@/utils/constants";
+import { functionDefinitionSql } from "@/utils/sql";
+import type { SchemaObject } from "@/types/generated/SchemaObject";
 import type { SavedQuery } from "@/utils/savedQueriesStorage";
 import type { QueryTab } from "@/types/workspace";
 import { QueryView } from "./QueryView";
@@ -32,11 +35,11 @@ import { TableDataView } from "./TableDataView";
 import { TableDiagramView } from "./TableDiagramView";
 import { TableListItem } from "./TableListItem";
 import { TableStructureView } from "./TableStructureView";
-import { TABLE_MENU_ENTRIES } from "./tableMenu";
+import { TABLE_MENU_ENTRIES, VIEW_MENU_ENTRIES } from "./tableMenu";
 import type { TableMenuAction } from "./tableMenu";
 import { useTableActions } from "./useTableActions";
 
-type MenuState = { table: string; x: number; y: number };
+type MenuState = { table: string; kind: SchemaObject["kind"]; x: number; y: number };
 type SavedMenuState = { query: SavedQuery; x: number; y: number };
 type NameDialog = { kind: "save"; tab: QueryTab } | { kind: "rename"; query: SavedQuery };
 
@@ -77,17 +80,24 @@ export function WorkspacePage() {
   const [savedFilter, setSavedFilter] = useState("");
 
   const sessionId = session?.id ?? "";
-  const { tables, error, isLoading, reload } = useWorkspaceTables(sessionId);
+  const { objects, error, isLoading, reload } = useWorkspaceTables(sessionId);
   const actions = useTableActions(sessionId, reload, (table) =>
     setHiddenTables((previous) => new Set(previous).add(table)),
   );
 
-  const visibleTables = useMemo(() => {
+  const tableNames = useMemo(
+    () => objects.filter((object) => object.kind !== "function").map((object) => object.name),
+    [objects],
+  );
+
+  const visibleObjects = useMemo(() => {
     const query = filter.trim().toLowerCase();
-    return tables.filter(
-      (table) => !hiddenTables.has(table) && table.toLowerCase().includes(query),
-    );
-  }, [tables, filter, hiddenTables]);
+    return objects.filter((object) => {
+      const isHidden = object.kind !== "function" && hiddenTables.has(object.name);
+
+      return !isHidden && object.name.toLowerCase().includes(query);
+    });
+  }, [objects, filter, hiddenTables]);
 
   const visibleSavedQueries = useMemo(() => {
     const query = savedFilter.trim().toLowerCase();
@@ -108,8 +118,8 @@ export function WorkspacePage() {
   const connectionLabel = `${connection.name} · ${connection.database}`;
   const hasTabs = tabs.length > 0;
   const hasHiddenTables = hiddenTables.size > 0;
-  const hasNoTables = tables.length === 0;
-  const hasNoMatches = !hasNoTables && visibleTables.length === 0;
+  const hasNoTables = objects.length === 0;
+  const hasNoMatches = !hasNoTables && visibleObjects.length === 0;
   const hiddenLabel = `${hiddenTables.size} oculta${hiddenTables.size > 1 ? "s" : ""}`;
 
   async function handleExit() {
@@ -179,9 +189,9 @@ export function WorkspacePage() {
     openQuery(saved.sql, saved.id, saved.name);
   }
 
-  function handleOpenMenu(event: MouseEvent, table: string) {
+  function handleOpenMenu(event: MouseEvent, table: string, kind: SchemaObject["kind"]) {
     event.preventDefault();
-    setMenu({ table, x: event.clientX, y: event.clientY });
+    setMenu({ table, kind, x: event.clientX, y: event.clientY });
   }
 
   function handleMenuSelect(id: string) {
@@ -189,6 +199,12 @@ export function WorkspacePage() {
     setMenu(null);
 
     if (table) void actions.handleMenuSelect(id as TableMenuAction, table);
+  }
+
+  function handleOpenObject(name: string, kind: SchemaObject["kind"]) {
+    if (kind === "function") return openQuery(functionDefinitionSql(DEFAULT_SCHEMA, name));
+
+    openTable(name);
   }
 
   function renderTableList() {
@@ -204,14 +220,15 @@ export function WorkspacePage() {
     }
     if (hasNoMatches) return <p className="px-2.5 py-2 text-sm text-muted">Nada encontrado.</p>;
 
-    return visibleTables.map((table) => (
+    return visibleObjects.map((object) => (
       <TableListItem
-        key={table}
+        key={`${object.kind}:${object.name}`}
         sessionId={sessionId}
-        name={table}
-        isCurrent={table === currentTable}
-        onOpen={(name) => openTable(name)}
-        onOpenMenu={handleOpenMenu}
+        name={object.name}
+        kind={object.kind}
+        isCurrent={object.kind !== "function" && object.name === currentTable}
+        onOpen={(name) => handleOpenObject(name, object.kind)}
+        onOpenMenu={(event, name) => handleOpenMenu(event, name, object.kind)}
       />
     ));
   }
@@ -235,7 +252,7 @@ export function WorkspacePage() {
     <Sidebar
       footer={sidebarFooter}
       title={`Tabelas · public`}
-      count={tables.length}
+      count={objects.length}
       searchLabel="Filtrar tabelas"
       searchValue={filter}
       onSearchChange={setFilter}
@@ -411,7 +428,7 @@ export function WorkspacePage() {
                   <TableDiagramView
                     sessionId={sessionId}
                     table={tab.table}
-                    allTables={tables}
+                    allTables={tableNames}
                     onBack={() => setTableView(tab.id, "data")}
                   />
                 )}
@@ -447,7 +464,7 @@ export function WorkspacePage() {
               title={menu.table}
               x={menu.x}
               y={menu.y}
-              entries={TABLE_MENU_ENTRIES}
+              entries={menu.kind === "view" ? VIEW_MENU_ENTRIES : TABLE_MENU_ENTRIES}
               onSelect={handleMenuSelect}
               onClose={() => setMenu(null)}
             />

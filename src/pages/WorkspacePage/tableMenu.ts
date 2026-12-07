@@ -14,6 +14,16 @@ export type TableMenuAction =
   | "truncate"
   | "drop";
 
+export const VIEW_MENU_ENTRIES: ContextMenuEntry[] = [
+  { id: "data", label: "Ver dados", icon: "table" },
+  { id: "structure", label: "Ver estrutura", icon: "list" },
+  "separator",
+  { id: "copy", label: "Copiar nome", icon: "copy" },
+  { id: "hide", label: "Ocultar", icon: "eyeOff" },
+  "separator",
+  { id: "selectTop", label: "SQL: Select Top", isMono: true },
+];
+
 export const TABLE_MENU_ENTRIES: ContextMenuEntry[] = [
   { id: "data", label: "Ver dados", icon: "table" },
   { id: "structure", label: "Ver estrutura", icon: "list" },

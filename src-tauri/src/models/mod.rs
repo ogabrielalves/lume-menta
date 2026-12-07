@@ -12,6 +12,6 @@ pub use connection::{
 };
 pub use query::{Column, FilterOperator, QueryResult, TableFilter, TableSort};
 pub use schema::{
-    ColumnInfo, Diagram, DiagramColumn, DiagramTable, IndexInfo, Relation, TableStructure,
-    TriggerInfo,
+    ColumnInfo, Diagram, DiagramColumn, DiagramTable, IndexInfo, ObjectKind, Relation,
+    SchemaObject, TableStructure, TriggerInfo,
 };

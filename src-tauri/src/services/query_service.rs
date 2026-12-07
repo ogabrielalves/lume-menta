@@ -43,7 +43,9 @@ mod tests {
 
     use super::*;
     use crate::drivers::DatabaseDriver;
-    use crate::models::{Diagram, RowChange, RowKey, TableFilter, TableSort, TableStructure};
+    use crate::models::{
+        Diagram, RowChange, RowKey, SchemaObject, TableFilter, TableSort, TableStructure,
+    };
 
     struct SlowDriver;
 
@@ -62,7 +64,7 @@ mod tests {
             Err(AppError::Query("never reached".to_string()))
         }
 
-        async fn list_tables(&self, _schema: &str) -> Result<Vec<String>, AppError> {
+        async fn list_objects(&self, _schema: &str) -> Result<Vec<SchemaObject>, AppError> {
             Ok(Vec::new())
         }
 

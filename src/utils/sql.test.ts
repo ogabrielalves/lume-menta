@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { quoteIdentifier, tokenizeSql } from "./sql";
+import { functionDefinitionSql, quoteIdentifier, tokenizeSql } from "./sql";
 
 const kindsOf = (sql: string) =>
   tokenizeSql(sql)
@@ -10,6 +10,15 @@ describe("quoteIdentifier", () => {
   it("wraps in quotes and escapes embedded quotes", () => {
     expect(quoteIdentifier("users")).toBe('"users"');
     expect(quoteIdentifier('we"ird')).toBe('"we""ird"');
+  });
+});
+
+describe("functionDefinitionSql", () => {
+  it("filters by schema and function name, escaping quotes", () => {
+    const sql = functionDefinitionSql("public", "o'brien");
+
+    expect(sql).toContain("n.nspname = 'public'");
+    expect(sql).toContain("p.proname = 'o''brien'");
   });
 });
 

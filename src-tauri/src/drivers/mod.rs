@@ -6,8 +6,8 @@ use async_trait::async_trait;
 
 use crate::error::AppError;
 use crate::models::{
-    ConnectionParams, Diagram, QueryResult, RowChange, RowKey, TableFilter, TableSort,
-    TableStructure,
+    ConnectionParams, Diagram, QueryResult, RowChange, RowKey, SchemaObject, TableFilter,
+    TableSort, TableStructure,
 };
 
 pub use postgres::PostgresDriver;
@@ -17,7 +17,7 @@ pub trait DatabaseDriver: Send + Sync {
     async fn server_version(&self) -> Result<String, AppError>;
     async fn database_size(&self) -> Result<u64, AppError>;
     async fn execute_query(&self, sql: &str, limit: usize) -> Result<QueryResult, AppError>;
-    async fn list_tables(&self, schema: &str) -> Result<Vec<String>, AppError>;
+    async fn list_objects(&self, schema: &str) -> Result<Vec<SchemaObject>, AppError>;
     async fn fetch_table_rows(
         &self,
         schema: &str,

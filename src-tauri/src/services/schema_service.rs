@@ -1,6 +1,6 @@
 use crate::error::AppError;
 use crate::models::{
-    Diagram, QueryResult, RowChange, RowKey, TableFilter, TableSort, TableStructure,
+    Diagram, QueryResult, RowChange, RowKey, SchemaObject, TableFilter, TableSort, TableStructure,
 };
 use crate::state::AppState;
 
@@ -81,14 +81,14 @@ fn validate_deletions(rows: &[RowKey]) -> Result<(), AppError> {
     Ok(())
 }
 
-pub async fn list_tables(
+pub async fn list_objects(
     state: &AppState,
     session_id: &str,
     schema: &str,
-) -> Result<Vec<String>, AppError> {
+) -> Result<Vec<SchemaObject>, AppError> {
     let driver = state.driver(session_id).await?;
 
-    driver.list_tables(schema).await
+    driver.list_objects(schema).await
 }
 
 pub async fn fetch_table_rows(

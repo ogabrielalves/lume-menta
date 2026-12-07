@@ -2,13 +2,14 @@ import type { Diagram } from "@/types/generated/Diagram";
 import type { QueryResult } from "@/types/generated/QueryResult";
 import type { RowChange } from "@/types/generated/RowChange";
 import type { RowKey } from "@/types/generated/RowKey";
+import type { SchemaObject } from "@/types/generated/SchemaObject";
 import type { TableFilter } from "@/types/generated/TableFilter";
 import type { TableSort } from "@/types/generated/TableSort";
 import type { TableStructure } from "@/types/generated/TableStructure";
 import { invokeCommand } from "./tauri";
 
-export function listTables(sessionId: string, schema: string): Promise<string[]> {
-  return invokeCommand("list_tables", { sessionId, schema });
+export function listObjects(sessionId: string, schema: string): Promise<SchemaObject[]> {
+  return invokeCommand("list_objects", { sessionId, schema });
 }
 
 export function fetchTableRows(

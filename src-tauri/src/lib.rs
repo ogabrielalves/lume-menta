@@ -35,7 +35,7 @@ pub fn run() {
             connection_commands::close_connection,
             query_commands::execute_query,
             query_commands::cancel_query,
-            schema_commands::list_tables,
+            schema_commands::list_objects,
             schema_commands::fetch_table_rows,
             schema_commands::describe_table,
             schema_commands::get_table_ddl,

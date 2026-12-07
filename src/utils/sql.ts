@@ -18,6 +18,18 @@ export function quoteIdentifier(identifier: string): string {
   return `"${identifier.replace(/"/g, '""')}"`;
 }
 
+export function functionDefinitionSql(schema: string, name: string): string {
+  const schemaLiteral = `'${schema.replace(/'/g, "''")}'`;
+  const nameLiteral = `'${name.replace(/'/g, "''")}'`;
+
+  return [
+    "SELECT pg_get_functiondef(p.oid) AS definition",
+    "FROM pg_proc p",
+    "JOIN pg_namespace n ON n.oid = p.pronamespace",
+    `WHERE n.nspname = ${schemaLiteral} AND p.proname = ${nameLiteral};`,
+  ].join("\n");
+}
+
 export function tokenizeSql(sql: string): SqlToken[] {
   const tokens: SqlToken[] = [];
 

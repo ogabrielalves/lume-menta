@@ -2,12 +2,27 @@ import { useState } from "react";
 import type { MouseEvent } from "react";
 import { IconButton } from "@/components/atoms/IconButton";
 import { Icon } from "@/components/particles/Icon";
+import type { IconName } from "@/components/particles/Icon";
+import type { ObjectKind } from "@/types/generated/ObjectKind";
 import { cx } from "@/utils/classNames";
 import { TableColumnsList } from "./TableColumnsList";
+
+const KIND_ICONS: Record<ObjectKind, IconName> = {
+  table: "table",
+  view: "eye",
+  function: "sigma",
+};
+
+const KIND_COLORS: Record<ObjectKind, string | null> = {
+  table: null,
+  view: "text-warn",
+  function: "text-accent-strong",
+};
 
 type TableListItemProps = {
   sessionId: string;
   name: string;
+  kind: ObjectKind;
   isCurrent: boolean;
   onOpen: (name: string) => void;
   onOpenMenu: (event: MouseEvent, name: string) => void;
@@ -16,11 +31,28 @@ type TableListItemProps = {
 export function TableListItem({
   sessionId,
   name,
+  kind,
   isCurrent,
   onOpen,
   onOpenMenu,
 }: TableListItemProps) {
   const [isExpanded, setIsExpanded] = useState(false);
+  const isFunction = kind === "function";
+
+  if (isFunction) {
+    return (
+      <button
+        type="button"
+        onClick={() => onOpen(name)}
+        className="flex h-[34px] shrink-0 items-center gap-2.5 rounded-lg border border-transparent bg-transparent pr-2.5 pl-3 text-left text-[13px] text-fg-soft hover:bg-hover"
+      >
+        <span className={KIND_COLORS[kind] ?? "text-dim"}>
+          <Icon name={KIND_ICONS[kind]} />
+        </span>
+        <span className="truncate">{name}</span>
+      </button>
+    );
+  }
 
   return (
     <div className="flex shrink-0 flex-col">
@@ -53,8 +85,8 @@ export function TableListItem({
             isCurrent && "font-semibold",
           )}
         >
-          <span className={isCurrent ? "text-accent-strong" : "text-dim"}>
-            <Icon name="table" />
+          <span className={KIND_COLORS[kind] ?? (isCurrent ? "text-accent-strong" : "text-dim")}>
+            <Icon name={KIND_ICONS[kind]} />
           </span>
           <span className="truncate">{name}</span>
         </button>

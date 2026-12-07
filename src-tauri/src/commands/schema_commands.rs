@@ -2,18 +2,18 @@ use tauri::State;
 
 use crate::error::AppError;
 use crate::models::{
-    Diagram, QueryResult, RowChange, RowKey, TableFilter, TableSort, TableStructure,
+    Diagram, QueryResult, RowChange, RowKey, SchemaObject, TableFilter, TableSort, TableStructure,
 };
 use crate::services::schema_service;
 use crate::state::AppState;
 
 #[tauri::command]
-pub async fn list_tables(
+pub async fn list_objects(
     state: State<'_, AppState>,
     session_id: String,
     schema: String,
-) -> Result<Vec<String>, AppError> {
-    schema_service::list_tables(&state, &session_id, &schema).await
+) -> Result<Vec<SchemaObject>, AppError> {
+    schema_service::list_objects(&state, &session_id, &schema).await
 }
 
 #[tauri::command]
