@@ -91,6 +91,7 @@ pub async fn list_objects(
     driver.list_objects(schema).await
 }
 
+#[allow(clippy::too_many_arguments)]
 pub async fn fetch_table_rows(
     state: &AppState,
     session_id: &str,

@@ -16,6 +16,7 @@ pub async fn list_objects(
     schema_service::list_objects(&state, &session_id, &schema).await
 }
 
+#[allow(clippy::too_many_arguments)]
 #[tauri::command]
 pub async fn fetch_table_rows(
     state: State<'_, AppState>,
