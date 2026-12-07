@@ -1,9 +1,11 @@
 import type { JsonValue } from "@/types/generated/serde_json/JsonValue";
 import { IconButton } from "../../atoms/IconButton";
 
+type JsonRecord = Record<string, JsonValue>;
+
 export type JsonViewerProps = {
   rowLabel: string | null;
-  data: Record<string, JsonValue> | null;
+  data: JsonRecord | JsonRecord[] | null;
   onCopy: () => void;
   onClose: () => void;
 };
@@ -16,14 +18,45 @@ function JsonValueView({ value }: JsonValueViewProps) {
   const isPrimitive = typeof value === "number" || typeof value === "boolean";
 
   if (isNull) return <span className="text-dim">null</span>;
-  if (isText) return <span className="font-semibold text-fg">{JSON.stringify(value)}</span>;
+  if (isText)
+    return <span className="font-semibold break-all text-fg">{JSON.stringify(value)}</span>;
   if (isPrimitive) return <span className="text-accent-strong">{String(value)}</span>;
-  return <span>{JSON.stringify(value, null, 2).split("\n").join("\n  ")}</span>;
+  return (
+    <span className="break-all">{JSON.stringify(value, null, 2).split("\n").join("\n  ")}</span>
+  );
+}
+
+type JsonObjectViewProps = { record: JsonRecord; hasComma?: boolean; indentClass?: string };
+
+function JsonObjectView({ record, hasComma = false, indentClass = "" }: JsonObjectViewProps) {
+  const entries = Object.entries(record);
+
+  return (
+    <div className={indentClass}>
+      <div>{"{"}</div>
+      {entries.map(([key, value], index) => {
+        const isLast = index === entries.length - 1;
+
+        return (
+          <div key={key} className="pl-5">
+            <span className="break-all text-muted">{JSON.stringify(key)}</span>
+            {": "}
+            <JsonValueView value={value} />
+            {isLast ? "" : ","}
+          </div>
+        );
+      })}
+      <div>
+        {"}"}
+        {hasComma ? "," : ""}
+      </div>
+    </div>
+  );
 }
 
 export function JsonViewer({ rowLabel, data, onCopy, onClose }: JsonViewerProps) {
-  const entries = data ? Object.entries(data) : [];
   const hasData = data !== null;
+  const isList = Array.isArray(data);
 
   return (
     <aside
@@ -45,23 +78,25 @@ export function JsonViewer({ rowLabel, data, onCopy, onClose }: JsonViewerProps)
         <IconButton icon="close" label="Fechar visualizador JSON" tone="muted" onClick={onClose} />
       </div>
 
-      <div className="flex-1 overflow-auto p-4 font-mono text-xs leading-relaxed">
+      <div className="min-w-0 flex-1 overflow-auto p-4 font-mono text-xs leading-relaxed">
         {hasData ? (
-          <div className="rounded-lg border border-line bg-editor p-4 whitespace-pre text-fg-soft">
-            <div>{"{"}</div>
-            {entries.map(([key, value], index) => {
-              const isLast = index === entries.length - 1;
-
-              return (
-                <div key={key} className="pl-5">
-                  <span className="text-muted">{JSON.stringify(key)}</span>
-                  {": "}
-                  <JsonValueView value={value} />
-                  {isLast ? "" : ","}
-                </div>
-              );
-            })}
-            <div>{"}"}</div>
+          <div className="rounded-lg border border-line bg-editor p-4 whitespace-pre-wrap text-fg-soft">
+            {isList ? (
+              <>
+                <div>[</div>
+                {data.map((record, index) => (
+                  <JsonObjectView
+                    key={index}
+                    record={record}
+                    indentClass="pl-5"
+                    hasComma={index < data.length - 1}
+                  />
+                ))}
+                <div>]</div>
+              </>
+            ) : (
+              <JsonObjectView record={data} />
+            )}
           </div>
         ) : (
           <p className="font-sans text-sm text-muted">Execute uma consulta para ver registros.</p>

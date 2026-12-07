@@ -22,6 +22,18 @@ export function rowToObject(columns: Column[], row: JsonValue[]): Record<string,
   );
 }
 
+export function toJsonData(
+  columns: Column[],
+  rows: JsonValue[][],
+): Record<string, JsonValue> | Record<string, JsonValue>[] | null {
+  const records = rows.map((row) => rowToObject(columns, row));
+  const isSingleRow = records.length === 1;
+
+  if (isSingleRow) return records[0];
+
+  return records.length > 0 ? records : null;
+}
+
 export function toJson(columns: Column[], rows: JsonValue[][]): string {
   return JSON.stringify(
     rows.map((row) => rowToObject(columns, row)),

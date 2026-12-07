@@ -6,6 +6,8 @@ import { EmptyState } from "@/components/atoms/EmptyState";
 import { ErrorMessage } from "@/components/atoms/ErrorMessage";
 import { Spinner } from "@/components/atoms/Spinner";
 import { SegmentedControl } from "@/components/molecules/SegmentedControl";
+import { ContextMenu } from "@/components/organisms/ContextMenu";
+import type { ContextMenuEntry } from "@/components/organisms/ContextMenu";
 import { DataTable } from "@/components/organisms/DataTable";
 import { JsonViewer } from "@/components/organisms/JsonViewer";
 import { SqlEditor } from "@/components/organisms/SqlEditor";
@@ -14,13 +16,36 @@ import { Icon } from "@/components/particles/Icon";
 import { useCopyToClipboard } from "@/hooks/useCopyToClipboard";
 import { useQueryRunner } from "@/hooks/useQueryRunner";
 import { useNotifications } from "@/hooks/useNotifications";
-import { downloadTextFile, rowToObject, toCsv, toJson } from "@/utils/export";
+import {
+  downloadTextFile,
+  toCsv,
+  toInsertSql,
+  toJson,
+  toJsonData,
+  toMarkdown,
+  toPlainText,
+} from "@/utils/export";
+import {
+  describeSelectedRows,
+  describeSelection,
+  getSelectionBounds,
+  sliceSelection,
+} from "@/utils/selection";
 
 type QueryViewProps = {
   sessionId: string;
   connectionLabel: string;
   initialSql: string;
 };
+
+const RESULT_TABLE_NAME = "tabela";
+
+const MENU_ENTRIES: ContextMenuEntry[] = [
+  { id: "copyJson", label: "Copiar como JSON", icon: "json" },
+  { id: "copyMarkdown", label: "Copiar como Markdown", icon: "list" },
+  { id: "copySql", label: "Copiar como SQL", icon: "code" },
+  { id: "copyText", label: "Copiar como texto", icon: "copy" },
+];
 
 const COMMIT_OPTIONS = [
   { value: "auto", label: "Auto commit" },
@@ -35,6 +60,7 @@ export function QueryView({ sessionId, connectionLabel, initialSql }: QueryViewP
   const [selectedSql, setSelectedSql] = useState("");
   const [selection, setSelection] = useState<TableSelection | null>(null);
   const [isJsonOpen, setIsJsonOpen] = useState(true);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
 
   const sqlToRun = selectedSql.trim() ? selectedSql : sql;
   const hasSql = sqlToRun.trim().length > 0;
@@ -42,8 +68,48 @@ export function QueryView({ sessionId, connectionLabel, initialSql }: QueryViewP
   const hasColumns = result !== null && result.columns.length > 0;
   const hasRows = result !== null && result.rows.length > 0;
   const shouldShowJson = isJsonOpen && hasColumns;
-  const selectedRowIndex = selection ? Math.min(selection.anchor.row, selection.focus.row) : 0;
-  const selectedRow = result?.rows[selectedRowIndex];
+
+  const bounds =
+    selection && result && hasRows
+      ? getSelectionBounds(selection, result.rows.length, result.columns.length)
+      : null;
+  const selectionLabel = bounds ? describeSelection(selection?.mode ?? "rows", bounds) : "";
+  const firstRowBounds =
+    result && hasRows
+      ? { rowStart: 0, rowEnd: 0, columnStart: 0, columnEnd: result.columns.length - 1 }
+      : null;
+  const jsonBounds = bounds ?? firstRowBounds;
+  const jsonSlice =
+    result && jsonBounds ? sliceSelection(result.columns, result.rows, jsonBounds) : null;
+  const jsonData = jsonSlice ? toJsonData(jsonSlice.columns, jsonSlice.rows) : null;
+  const menuTitle = `${selectionLabel} ${selectionLabel.startsWith("1 ") ? "selecionada" : "selecionadas"}`;
+
+  function handleMenuSelect(id: string) {
+    setMenu(null);
+
+    if (!result || !bounds) return;
+
+    const slice = sliceSelection(result.columns, result.rows, bounds);
+
+    if (id === "copyJson") {
+      void copyToClipboard(toJson(slice.columns, slice.rows), `${selectionLabel} em JSON.`);
+    }
+
+    if (id === "copyMarkdown") {
+      void copyToClipboard(toMarkdown(slice.columns, slice.rows), `${selectionLabel} em Markdown.`);
+    }
+
+    if (id === "copySql") {
+      void copyToClipboard(
+        toInsertSql(RESULT_TABLE_NAME, slice.columns, slice.rows),
+        `${selectionLabel} em SQL.`,
+      );
+    }
+
+    if (id === "copyText") {
+      void copyToClipboard(toPlainText(slice.rows), `${selectionLabel} como texto.`);
+    }
+  }
 
   function handleRun() {
     if (!canRun) return;
@@ -53,10 +119,9 @@ export function QueryView({ sessionId, connectionLabel, initialSql }: QueryViewP
   }
 
   function handleCopyJson() {
-    if (!result || !selectedRow) return;
+    if (!jsonData) return;
 
-    const json = JSON.stringify(rowToObject(result.columns, selectedRow), null, 2);
-    void copyToClipboard(json, "JSON copiado.");
+    void copyToClipboard(JSON.stringify(jsonData, null, 2), "JSON copiado.");
   }
 
   function handleExport(format: "csv" | "json") {
@@ -105,6 +170,7 @@ export function QueryView({ sessionId, connectionLabel, initialSql }: QueryViewP
         rows={result.rows}
         selection={selection}
         onSelectionChange={setSelection}
+        onOpenMenu={(x, y) => setMenu({ x, y })}
       />
     );
   }
@@ -112,8 +178,8 @@ export function QueryView({ sessionId, connectionLabel, initialSql }: QueryViewP
   const jsonPanel =
     shouldShowJson && result ? (
       <JsonViewer
-        rowLabel={selectedRow ? `Linha ${selectedRowIndex + 1}` : null}
-        data={selectedRow ? rowToObject(result.columns, selectedRow) : null}
+        rowLabel={jsonBounds ? describeSelectedRows(jsonBounds) : null}
+        data={jsonData}
         onCopy={handleCopyJson}
         onClose={() => setIsJsonOpen(false)}
       />
@@ -191,6 +257,16 @@ export function QueryView({ sessionId, connectionLabel, initialSql }: QueryViewP
           JSON
         </Button>
       </footer>
+      {menu && (
+        <ContextMenu
+          title={menuTitle}
+          x={menu.x}
+          y={menu.y}
+          entries={MENU_ENTRIES}
+          onSelect={handleMenuSelect}
+          onClose={() => setMenu(null)}
+        />
+      )}
     </SplitPaneLayout>
   );
 }

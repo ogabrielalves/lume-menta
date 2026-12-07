@@ -64,3 +64,11 @@ export function describeSelection(mode: SelectionMode, bounds: SelectionBounds):
   const cellCount = rowCount * columnCount;
   return `${cellCount} ${cellCount === 1 ? "célula" : "células"}`;
 }
+
+export function describeSelectedRows(bounds: SelectionBounds): string {
+  const isSingleRow = bounds.rowStart === bounds.rowEnd;
+
+  if (isSingleRow) return `Linha ${bounds.rowStart + 1}`;
+
+  return `Linhas ${bounds.rowStart + 1}–${bounds.rowEnd + 1}`;
+}

@@ -26,8 +26,13 @@ import { useTabStore } from "@/stores/tabStore";
 import type { FilterOperator } from "@/types/generated/FilterOperator";
 import type { TableFilter } from "@/types/generated/TableFilter";
 import { DEFAULT_SCHEMA, PAGE_SIZE } from "@/utils/constants";
-import { rowToObject, toInsertSql, toJson, toMarkdown, toPlainText } from "@/utils/export";
-import { describeSelection, getSelectionBounds, sliceSelection } from "@/utils/selection";
+import { toInsertSql, toJson, toJsonData, toMarkdown, toPlainText } from "@/utils/export";
+import {
+  describeSelectedRows,
+  describeSelection,
+  getSelectionBounds,
+  sliceSelection,
+} from "@/utils/selection";
 import type { TableSelection } from "@/utils/selection";
 import {
   buildChangeSql,
@@ -145,7 +150,8 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
       : null;
   const selectionMode = selection?.mode ?? "rows";
   const selectedRowIndex = bounds?.rowStart ?? 0;
-  const selectedRow = rows[selectedRowIndex];
+  const jsonSlice = bounds ? sliceSelection(columns, rows, bounds) : null;
+  const jsonData = jsonSlice ? toJsonData(jsonSlice.columns, jsonSlice.rows) : null;
   const selectedRowCount = bounds ? bounds.rowEnd - bounds.rowStart + 1 : 0;
   const selectionLabel = bounds ? describeSelection(selectionMode, bounds) : "";
   const canDeleteSelection = canEdit && selectionMode === "rows";
@@ -318,10 +324,9 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
   }
 
   function handleCopyJson() {
-    if (!selectedRow) return;
+    if (!jsonData) return;
 
-    const json = JSON.stringify(rowToObject(columns, selectedRow), null, 2);
-    void copyToClipboard(json, "JSON copiado.");
+    void copyToClipboard(JSON.stringify(jsonData, null, 2), "JSON copiado.");
   }
 
   function handleGoToLastPage() {
@@ -371,8 +376,8 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
 
   const jsonPanel = isJsonOpen ? (
     <JsonViewer
-      rowLabel={selectedRow ? `Linha ${selectedRowIndex + 1}` : null}
-      data={selectedRow ? rowToObject(columns, selectedRow) : null}
+      rowLabel={bounds ? describeSelectedRows(bounds) : null}
+      data={jsonData}
       onCopy={handleCopyJson}
       onClose={() => setIsJsonOpen(false)}
     />
