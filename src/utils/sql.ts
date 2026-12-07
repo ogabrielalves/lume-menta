@@ -23,6 +23,10 @@ export function isMysql(engine: string): boolean {
   return engine === MYSQL_ENGINE;
 }
 
+export function isSqlKeyword(word: string): boolean {
+  return SQL_KEYWORDS.has(word.toLowerCase());
+}
+
 export function getDefaultSchema(engine: string, database: string): string {
   return isMysql(engine) ? database : DEFAULT_SCHEMA;
 }

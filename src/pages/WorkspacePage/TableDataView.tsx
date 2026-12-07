@@ -1,3 +1,4 @@
+import { buildColumnNameEntries } from "./columnMenu";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/atoms/Button";
 import { EmptyState } from "@/components/atoms/EmptyState";
@@ -256,7 +257,17 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
           : []),
       ]
     : [];
-  const menuEntries: ContextMenuEntry[] = [...copyEntries, ...nullEntries, ...rowEntries];
+  const isColumnSelection = selection?.mode === "columns";
+  const selectedColumnNames = bounds
+    ? columns.slice(bounds.columnStart, bounds.columnEnd + 1).map((column) => column.name)
+    : [];
+  const columnEntries = isColumnSelection ? buildColumnNameEntries(selectedColumnNames, t) : [];
+  const menuEntries: ContextMenuEntry[] = [
+    ...columnEntries,
+    ...copyEntries,
+    ...nullEntries,
+    ...rowEntries,
+  ];
   const isSingleSelection = selectionLabel.startsWith("1 ");
   const menuTitle = isSingleSelection
     ? t("selection.selectedOne", { label: selectionLabel })
@@ -441,6 +452,10 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
 
     const slice = sliceSelection(columns, displayRows, bounds);
 
+    if (id === "copyColumnNames") {
+      void copyToClipboard(selectedColumnNames.join(", "), t("columnNames.copied"));
+    }
+
     if (id === "copyJson") {
       void copyToClipboard(
         toJson(slice.columns, slice.rows),
@@ -617,7 +632,7 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
         </Button>
       </form>
 
-      <div className="mx-6 min-h-0 flex-1 overflow-hidden rounded-2xl border border-line-strong bg-editor">
+      <div className="mx-6 min-h-0 flex-1 rounded-2xl border border-line-strong bg-editor">
         {renderGrid()}
       </div>
 

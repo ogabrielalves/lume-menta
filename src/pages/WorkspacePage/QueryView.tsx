@@ -1,3 +1,5 @@
+import { buildColumnNameEntries } from "./columnMenu";
+import { buildTableCompletions } from "@/utils/autocomplete";
 import { useState } from "react";
 import type { TableSelection } from "@/utils/selection";
 import { Badge } from "@/components/atoms/Badge";
@@ -39,14 +41,16 @@ type QueryViewProps = {
   sessionId: string;
   connectionLabel: string;
   initialSql: string;
+  tableNames: string[];
   onSqlChange: (sql: string) => void;
   onSave: () => void;
 };
 
 const RESULT_TABLE_NAME = "tabela";
 
-function buildMenuEntries(t: Translate): ContextMenuEntry[] {
+function buildMenuEntries(t: Translate, columnEntries: ContextMenuEntry[]): ContextMenuEntry[] {
   return [
+    ...columnEntries,
     { id: "copyJson", label: t("copyAs.json"), icon: "json" },
     { id: "copyMarkdown", label: t("copyAs.markdown"), icon: "list" },
     { id: "copySql", label: t("copyAs.sql"), icon: "code" },
@@ -65,6 +69,7 @@ export function QueryView({
   sessionId,
   connectionLabel,
   initialSql,
+  tableNames,
   onSqlChange,
   onSave,
 }: QueryViewProps) {
@@ -104,12 +109,23 @@ export function QueryView({
     ? t("selection.selectedOne", { label: selectionLabel })
     : t("selection.selectedOther", { label: selectionLabel });
 
+  const isColumnSelection = selection?.mode === "columns";
+  const selectedColumnNames =
+    result && bounds
+      ? result.columns.slice(bounds.columnStart, bounds.columnEnd + 1).map((column) => column.name)
+      : [];
+  const columnEntries = isColumnSelection ? buildColumnNameEntries(selectedColumnNames, t) : [];
+
   function handleMenuSelect(id: string) {
     setMenu(null);
 
     if (!result || !bounds) return;
 
     const slice = sliceSelection(result.columns, result.rows, bounds);
+
+    if (id === "copyColumnNames") {
+      void copyToClipboard(selectedColumnNames.join(", "), t("columnNames.copied"));
+    }
 
     if (id === "copyJson") {
       void copyToClipboard(
@@ -257,6 +273,7 @@ export function QueryView({
       <div className="mx-6 flex max-h-[45%] min-h-52 shrink-0 flex-col">
         <SqlEditor
           value={sql}
+          completions={buildTableCompletions(tableNames, engine)}
           onChange={handleSqlChange}
           onRun={handleRun}
           onSave={onSave}
@@ -264,7 +281,7 @@ export function QueryView({
         />
       </div>
 
-      <section className="mx-6 mt-4 mb-6 flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line-strong bg-editor">
+      <section className="mx-6 mt-4 mb-6 flex min-h-0 flex-1 flex-col rounded-2xl border border-line-strong bg-editor">
         <div className="flex h-[46px] shrink-0 items-center gap-3 border-b border-line px-2">
           <h2 className="flex items-center self-stretch border-b-2 border-accent-strong px-3.5 text-[13px] font-semibold">
             {t("query.results")}
@@ -313,7 +330,7 @@ export function QueryView({
           title={menuTitle}
           x={menu.x}
           y={menu.y}
-          entries={buildMenuEntries(t)}
+          entries={buildMenuEntries(t, columnEntries)}
           onSelect={handleMenuSelect}
           onClose={() => setMenu(null)}
         />

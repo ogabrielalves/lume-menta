@@ -330,7 +330,7 @@ export function DataTable({
   }
 
   return (
-    <div ref={scrollRef} className="h-full overflow-auto">
+    <div ref={scrollRef} className="h-full overflow-auto rounded-[inherit]">
       <div role="table" aria-rowcount={rows.length + 1} style={{ minWidth }}>
         <div
           role="row"

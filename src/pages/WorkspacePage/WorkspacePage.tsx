@@ -429,6 +429,7 @@ export function WorkspacePage() {
                     sessionId={sessionId}
                     connectionLabel={connectionLabel}
                     initialSql={tab.sql}
+                    tableNames={tableNames}
                     onSqlChange={(sql) => setQuerySql(tab.id, sql)}
                     onSave={() => handleSaveQuery(tab)}
                   />
