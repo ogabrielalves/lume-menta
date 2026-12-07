@@ -1,6 +1,6 @@
 [package]
 name = "lume-menta"
-version = "0.1.1"
+version = "0.1.2"
 description = "Cliente de banco de dados leve"
 edition = "2021"
 
