@@ -12,6 +12,8 @@ import { getSelectionBounds, isCellInBounds } from "@/utils/selection";
 import type { SelectionBounds, SelectionMode, TableSelection } from "@/utils/selection";
 import { cellToEditableText, editKey, getEditedRowIndexes } from "@/utils/tableChanges";
 
+export type ForeignKeyTarget = { table: string; column: string };
+
 export type DataTableProps = {
   columns: Column[];
   rows: JsonValue[][];
@@ -23,18 +25,38 @@ export type DataTableProps = {
   onEditCell?: (rowIndex: number, columnName: string, value: string) => void;
   sort?: TableSort | null;
   onToggleSort?: (columnName: string) => void;
+  foreignKeys?: ReadonlyMap<string, ForeignKeyTarget>;
+  onOpenForeignKey?: (target: ForeignKeyTarget, value: JsonValue) => void;
 };
 
 type EditingCell = { rowIndex: number; columnName: string };
 type DragState = { mode: SelectionMode; anchorRow: number; anchorColumn: number };
+type MeasureColumnWidthArgs = {
+  column: Column;
+  columnIndex: number;
+  rows: JsonValue[][];
+  pendingValues: ReadonlyMap<string, string>;
+  hasSort: boolean;
+};
 
 const ROW_HEIGHT = 40;
 const INDEX_COLUMN_WIDTH = 56;
 const COLUMN_MIN_WIDTH = 180;
+const COLUMN_MAX_WIDTH = 600;
+const CELL_FONT_SIZE = 13;
+const HEADER_FONT_SIZE = 12;
+const TYPE_FONT_SIZE = 10;
+const HEADER_GLYPH_WIDTH = 14;
+const HEADER_SORT_WIDTH = 24;
+const HEADER_GAP = 8;
+const CELL_HORIZONTAL_PADDING = 28;
+const CELL_BORDER_WIDTH = 1;
+const AUTOFIT_BUFFER = 4;
 const OVERSCAN_ROWS = 12;
 const MONO_TYPES = /^(uuid|int|float|numeric|timestamp|date|time|bool|oid|serial)/;
 const EMPTY_COLUMNS: ReadonlySet<string> = new Set();
 const EMPTY_VALUES: ReadonlyMap<string, string> = new Map();
+const EMPTY_FOREIGN_KEYS: ReadonlyMap<string, ForeignKeyTarget> = new Map();
 const EDGE = "var(--color-accent-strong)";
 
 type CellContentProps = { value: JsonValue };
@@ -59,6 +81,79 @@ function getEdgeStyle(bounds: SelectionBounds, row: number, column: number): CSS
   return { boxShadow: edges.join(", ") };
 }
 
+function getFontFamily(variable: string, fallback: string): string {
+  const value = getComputedStyle(document.documentElement).getPropertyValue(variable).trim();
+  const isMissing = value.length === 0;
+
+  return isMissing ? fallback : value;
+}
+
+function measureText(context: CanvasRenderingContext2D, text: string, font: string): number {
+  context.font = font;
+
+  return context.measureText(text).width;
+}
+
+function cellToText(value: JsonValue | string | undefined): string {
+  const isEmpty = value === null || value === undefined;
+
+  if (isEmpty) return "NULL";
+
+  return typeof value === "object" ? JSON.stringify(value) : String(value);
+}
+
+function measureColumnWidth({
+  column,
+  columnIndex,
+  rows,
+  pendingValues,
+  hasSort,
+}: MeasureColumnWidthArgs): number {
+  const context = document.createElement("canvas").getContext("2d");
+  const isUnavailable = context === null;
+
+  if (isUnavailable) return COLUMN_MIN_WIDTH;
+
+  const sansFamily = getFontFamily("--font-sans", "sans-serif");
+  const monoFamily = getFontFamily("--font-mono", "monospace");
+  const headerNameWidth = measureText(
+    context,
+    column.name,
+    `600 ${HEADER_FONT_SIZE}px ${sansFamily}`,
+  );
+  const headerTypeWidth = measureText(
+    context,
+    column.typeName,
+    `400 ${TYPE_FONT_SIZE}px ${monoFamily}`,
+  );
+  const sortWidth = hasSort ? HEADER_SORT_WIDTH + HEADER_GAP : 0;
+  const headerWidth =
+    HEADER_GLYPH_WIDTH +
+    headerNameWidth +
+    headerTypeWidth +
+    sortWidth +
+    HEADER_GAP * 2 +
+    CELL_HORIZONTAL_PADDING +
+    CELL_BORDER_WIDTH;
+
+  const isMonoColumn = MONO_TYPES.test(column.typeName);
+  const bodyFamily = isMonoColumn ? monoFamily : sansFamily;
+  const bodyFont = `400 ${CELL_FONT_SIZE}px ${bodyFamily}`;
+  const editedFont = `600 ${CELL_FONT_SIZE}px ${bodyFamily}`;
+  const widestText = rows.reduce((widest, row, rowIndex) => {
+    const key = editKey(rowIndex, column.name);
+    const isPending = pendingValues.has(key);
+    const rawValue = isPending ? pendingValues.get(key) : row[columnIndex];
+    const font = isPending ? editedFont : bodyFont;
+
+    return Math.max(widest, measureText(context, cellToText(rawValue), font));
+  }, 0);
+  const bodyWidth = widestText + CELL_HORIZONTAL_PADDING + CELL_BORDER_WIDTH;
+  const contentWidth = Math.max(headerWidth, bodyWidth) + AUTOFIT_BUFFER;
+
+  return Math.ceil(Math.min(COLUMN_MAX_WIDTH, contentWidth));
+}
+
 export function DataTable({
   columns,
   rows,
@@ -70,12 +165,15 @@ export function DataTable({
   onEditCell,
   sort = null,
   onToggleSort,
+  foreignKeys = EMPTY_FOREIGN_KEYS,
+  onOpenForeignKey,
 }: DataTableProps) {
   const scrollRef = useRef<HTMLDivElement>(null);
   const wasCancelledRef = useRef(false);
   const dragRef = useRef<DragState | null>(null);
   const [editing, setEditing] = useState<EditingCell | null>(null);
   const [draft, setDraft] = useState("");
+  const [columnWidths, setColumnWidths] = useState<Record<string, number>>({});
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
@@ -83,8 +181,17 @@ export function DataTable({
     overscan: OVERSCAN_ROWS,
   });
 
-  const gridTemplateColumns = `${INDEX_COLUMN_WIDTH}px repeat(${columns.length}, minmax(${COLUMN_MIN_WIDTH}px, 1fr))`;
-  const minWidth = INDEX_COLUMN_WIDTH + columns.length * COLUMN_MIN_WIDTH;
+  const columnsKey = columns.map((column) => column.name).join("\u0000");
+  const columnTracks = columns.map((column) => {
+    const width = columnWidths[column.name];
+    const isAutoFit = width !== undefined;
+
+    return isAutoFit ? `${width}px` : `minmax(${COLUMN_MIN_WIDTH}px, 1fr)`;
+  });
+  const gridTemplateColumns = [`${INDEX_COLUMN_WIDTH}px`, ...columnTracks].join(" ");
+  const minWidth =
+    INDEX_COLUMN_WIDTH +
+    columns.reduce((total, column) => total + (columnWidths[column.name] ?? COLUMN_MIN_WIDTH), 0);
   const editedRows = getEditedRowIndexes(pendingValues);
   const bounds = selection ? getSelectionBounds(selection, rows.length, columns.length) : null;
   const isCellMode = selection?.mode === "cells";
@@ -98,6 +205,30 @@ export function DataTable({
 
     return () => window.removeEventListener("mouseup", stopDragging);
   }, []);
+
+  useEffect(() => {
+    setColumnWidths({});
+  }, [columnsKey]);
+
+  function handleHeaderDoubleClick(
+    event: MouseEvent<HTMLElement>,
+    column: Column,
+    columnIndex: number,
+  ) {
+    const isPrimaryButton = event.button === 0;
+
+    if (!isPrimaryButton) return;
+
+    const width = measureColumnWidth({
+      column,
+      columnIndex,
+      rows,
+      pendingValues,
+      hasSort: onToggleSort !== undefined,
+    });
+
+    setColumnWidths((current) => ({ ...current, [column.name]: width }));
+  }
 
   function handleMouseDown(
     event: MouseEvent<HTMLElement>,
@@ -210,10 +341,11 @@ export function DataTable({
                 key={column.name}
                 role="columnheader"
                 aria-selected={isColumnSelected}
-                title="Clique para selecionar a coluna"
+                title="Clique para selecionar · dois cliques para ajustar a largura"
                 onMouseDown={(event) => handleMouseDown(event, "columns", 0, columnIndex)}
                 onMouseEnter={() => handleMouseEnter(0, columnIndex)}
                 onContextMenu={(event) => handleContextMenu(event, "columns", 0, columnIndex)}
+                onDoubleClick={(event) => handleHeaderDoubleClick(event, column, columnIndex)}
                 className={cx(
                   "group/header flex cursor-pointer items-center gap-2 border-r border-line px-3.5 font-semibold whitespace-nowrap",
                   isColumnSelected ? "bg-accent-soft text-accent-strong" : "hover:bg-hover",
@@ -236,6 +368,7 @@ export function DataTable({
                     aria-label={`Ordenar por ${column.name}`}
                     title={`Ordenar por ${column.name}`}
                     onMouseDown={(event) => event.stopPropagation()}
+                    onDoubleClick={(event) => event.stopPropagation()}
                     onClick={() => onToggleSort(column.name)}
                     className={cx(
                       "ml-auto flex size-6 shrink-0 items-center justify-center rounded border-0 bg-transparent",
@@ -324,6 +457,12 @@ export function DataTable({
                   const isSelected =
                     bounds !== null && isCellInBounds(bounds, rowIndex, columnIndex);
                   const shouldDrawEdge = isSelected && isCellMode && !isEdited && bounds !== null;
+                  const foreignKey = foreignKeys.get(column.name);
+                  const hasForeignKeyValue = value !== null && value !== undefined;
+                  const canOpenForeignKey =
+                    onOpenForeignKey !== undefined &&
+                    foreignKey !== undefined &&
+                    hasForeignKeyValue;
 
                   return (
                     <div
@@ -372,6 +511,22 @@ export function DataTable({
                           <span className="truncate">
                             <CellContent value={value} />
                           </span>
+                          {canOpenForeignKey && (
+                            <button
+                              type="button"
+                              aria-label={`Abrir ${foreignKey.table} filtrando ${foreignKey.column} = ${cellToText(value)}`}
+                              title={`Abrir ${foreignKey.table} com ${foreignKey.column} = ${cellToText(value)}`}
+                              onMouseDown={(event) => event.stopPropagation()}
+                              onDoubleClick={(event) => event.stopPropagation()}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                onOpenForeignKey(foreignKey, value);
+                              }}
+                              className="ml-auto flex size-5 shrink-0 items-center justify-center rounded border-0 bg-transparent text-dim hover:bg-accent-soft hover:text-accent-strong focus-visible:text-accent-strong"
+                            >
+                              <Icon name="external" size="sm" />
+                            </button>
+                          )}
                           {isEdited && (
                             <span
                               aria-hidden="true"

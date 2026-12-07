@@ -9,6 +9,7 @@ import { Spinner } from "@/components/atoms/Spinner";
 import { ContextMenu } from "@/components/organisms/ContextMenu";
 import type { ContextMenuEntry } from "@/components/organisms/ContextMenu";
 import { DataTable } from "@/components/organisms/DataTable";
+import type { ForeignKeyTarget } from "@/components/organisms/DataTable";
 import { Modal } from "@/components/organisms/Modal";
 import { JsonViewer } from "@/components/organisms/JsonViewer";
 import { Pagination } from "@/components/molecules/Pagination";
@@ -25,6 +26,7 @@ import { getErrorMessage } from "@/services/tauri";
 import { useTabStore } from "@/stores/tabStore";
 import type { FilterOperator } from "@/types/generated/FilterOperator";
 import type { TableFilter } from "@/types/generated/TableFilter";
+import type { JsonValue } from "@/types/generated/serde_json/JsonValue";
 import { PAGE_SIZE } from "@/utils/constants";
 import { useSqlContext } from "@/hooks/useSqlContext";
 import { toInsertSql, toJson, toJsonData, toMarkdown, toPlainText } from "@/utils/export";
@@ -108,11 +110,28 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
   const [isSqlOpen, setIsSqlOpen] = useState(false);
   const [isApplying, setIsApplying] = useState(false);
   const setTableDirty = useTabStore((state) => state.setTableDirty);
+  const openTableWithFilter = useTabStore((state) => state.openTableWithFilter);
+  const pendingTableFilter = useTabStore((state) => state.pendingTableFilter);
+  const clearPendingTableFilter = useTabStore((state) => state.clearPendingTableFilter);
   const loadStructure = useCallback(
     () => schemaService.describeTable(sessionId, schema, table),
     [sessionId, schema, table],
   );
   const { data: structure } = useAsyncData(loadStructure);
+
+  const foreignKeys = useMemo(() => {
+    const map = new Map<string, ForeignKeyTarget>();
+
+    structure?.relations.forEach((relation) => {
+      const isOutgoing = relation.fromTable === table;
+
+      if (isOutgoing) {
+        map.set(relation.fromColumn, { table: relation.toTable, column: relation.toColumn });
+      }
+    });
+
+    return map;
+  }, [structure, table]);
 
   const primaryColumns = useMemo(
     () => structure?.columns.filter((item) => item.isPrimary).map((item) => item.name) ?? [],
@@ -144,6 +163,20 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
 
     return () => setTableDirty(table, false);
   }, [table, hasChanges, setTableDirty]);
+
+  useEffect(() => {
+    const isForThisTable = pendingTableFilter?.table === table;
+    const nextFilter = isForThisTable ? pendingTableFilter.filter : null;
+
+    if (nextFilter === null) return;
+
+    setColumn(nextFilter.column);
+    setOperator(nextFilter.operator);
+    setValue(nextFilter.value);
+    setSelection(FIRST_ROW_SELECTION);
+    applyFilter(nextFilter);
+    clearPendingTableFilter();
+  }, [pendingTableFilter, table, applyFilter, clearPendingTableFilter]);
 
   const selectedColumn = columns.some((item) => item.name === column) ? column : columns[0]?.name;
   const bounds =
@@ -196,6 +229,16 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
       "Alterações pendentes",
       "Aplique ou descarte as alterações antes de recarregar os dados.",
     );
+  }
+
+  function handleOpenForeignKey(target: ForeignKeyTarget, value: JsonValue) {
+    const filter: TableFilter = {
+      column: target.column,
+      operator: "equals",
+      value: cellToEditableText(value),
+    };
+
+    openTableWithFilter(target.table, filter);
   }
 
   function handleEditCell(rowIndex: number, columnName: string, newValue: string) {
@@ -362,6 +405,8 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
         onEditCell={handleEditCell}
         sort={sort}
         onToggleSort={toggleSort}
+        foreignKeys={foreignKeys}
+        onOpenForeignKey={handleOpenForeignKey}
       />
     );
   }

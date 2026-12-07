@@ -52,8 +52,10 @@ function SectionTable({ structure, section, columnFilter }: SectionTableProps) {
   );
 
   if (section === "Colunas") {
+    const foreignColumns = new Set(structure.relations.map((relation) => relation.fromColumn));
+
     return (
-      <table className="w-full min-w-3xl border-separate border-spacing-0 text-sm">
+      <table className="w-full min-w-4xl border-separate border-spacing-0 text-sm">
         <thead>
           <tr>
             <th className={cx(HEADER_CELL, "pl-5")}>Nome</th>
@@ -62,39 +64,51 @@ function SectionTable({ structure, section, columnFilter }: SectionTableProps) {
             <th className={HEADER_CELL}>Valor padrão</th>
             <th className={HEADER_CELL}>Comentário</th>
             <th className={cx(HEADER_CELL, "text-center")}>Chave primária</th>
+            <th className={cx(HEADER_CELL, "text-center")}>Chave estrangeira</th>
           </tr>
         </thead>
         <tbody>
-          {columns.map((column) => (
-            <tr key={column.name} className="hover:bg-hover">
-              <td className={cx(MONO_CELL, "pl-5 text-[13px] font-semibold text-fg")}>
-                {column.name}
-              </td>
-              <td className="border-b border-line px-4">
-                <span className="font-mono text-xs text-sky">{column.typeName}</span>
-              </td>
-              <td className="border-b border-line text-center">
-                <Checkbox
-                  isChecked={column.isNullable}
-                  isReadOnly
-                  label={`${column.name} aceita nulo`}
-                />
-              </td>
-              <td className={cx(MONO_CELL, column.defaultValue ? "text-fg" : "text-dim")}>
-                {column.defaultValue ?? "(NULL)"}
-              </td>
-              <td className={cx(MONO_CELL, column.comment ? "text-fg-soft" : "text-dim")}>
-                {column.comment ?? "(NULL)"}
-              </td>
-              <td className="border-b border-line text-center">
-                <Checkbox
-                  isChecked={column.isPrimary}
-                  isReadOnly
-                  label={`${column.name} é chave primária`}
-                />
-              </td>
-            </tr>
-          ))}
+          {columns.map((column) => {
+            const isForeign = foreignColumns.has(column.name);
+
+            return (
+              <tr key={column.name} className="hover:bg-hover">
+                <td className={cx(MONO_CELL, "pl-5 text-[13px] font-semibold text-fg")}>
+                  {column.name}
+                </td>
+                <td className="border-b border-line px-4">
+                  <span className="font-mono text-xs text-sky">{column.typeName}</span>
+                </td>
+                <td className="border-b border-line text-center">
+                  <Checkbox
+                    isChecked={column.isNullable}
+                    isReadOnly
+                    label={`${column.name} aceita nulo`}
+                  />
+                </td>
+                <td className={cx(MONO_CELL, column.defaultValue ? "text-fg" : "text-dim")}>
+                  {column.defaultValue ?? "(NULL)"}
+                </td>
+                <td className={cx(MONO_CELL, column.comment ? "text-fg-soft" : "text-dim")}>
+                  {column.comment ?? "(NULL)"}
+                </td>
+                <td className="border-b border-line text-center">
+                  <Checkbox
+                    isChecked={column.isPrimary}
+                    isReadOnly
+                    label={`${column.name} é chave primária`}
+                  />
+                </td>
+                <td className="border-b border-line text-center">
+                  <Checkbox
+                    isChecked={isForeign}
+                    isReadOnly
+                    label={`${column.name} é chave estrangeira`}
+                  />
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     );

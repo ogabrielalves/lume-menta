@@ -1,6 +1,9 @@
 import { create } from "zustand";
 import { readQueries, writeQueries } from "@/utils/queryTabsStorage";
+import type { TableFilter } from "@/types/generated/TableFilter";
 import type { TableView, WorkspaceTab } from "@/types/workspace";
+
+type PendingTableFilter = { table: string; filter: TableFilter };
 
 type TabState = {
   tabs: WorkspaceTab[];
@@ -8,7 +11,10 @@ type TabState = {
   queryCounter: number;
   connectionId: string | null;
   dirtyTables: string[];
+  pendingTableFilter: PendingTableFilter | null;
   openTable: (table: string, view?: TableView) => void;
+  openTableWithFilter: (table: string, filter: TableFilter) => void;
+  clearPendingTableFilter: () => void;
   openQuery: (sql?: string, savedQueryId?: string | null, title?: string) => void;
   markQuerySaved: (id: string, savedQueryId: string, title?: string) => void;
   renameSavedQueryTabs: (savedQueryId: string, title: string) => void;
@@ -28,6 +34,14 @@ export const useTabStore = create<TabState>()((set, get) => ({
   queryCounter: 0,
   connectionId: null,
   dirtyTables: [],
+  pendingTableFilter: null,
+
+  openTableWithFilter: (table, filter) => {
+    get().openTable(table, "data");
+    set({ pendingTableFilter: { table, filter } });
+  },
+
+  clearPendingTableFilter: () => set({ pendingTableFilter: null }),
 
   openTable: (table, view = "data") => {
     const { tabs } = get();
