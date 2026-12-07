@@ -21,8 +21,22 @@ export function TabItem({
   onSelect,
   onClose,
 }: TabItemProps) {
+  function handleMouseDown(button: number, preventDefault: () => void) {
+    const isMiddleButton = button === 1;
+
+    if (isMiddleButton) preventDefault();
+  }
+
+  function handleAuxClick(button: number) {
+    const isMiddleButton = button === 1;
+
+    if (isMiddleButton) onClose();
+  }
+
   return (
     <div
+      onMouseDown={(event) => handleMouseDown(event.button, () => event.preventDefault())}
+      onAuxClick={(event) => handleAuxClick(event.button)}
       className={cx(
         "relative flex h-full shrink-0 items-center border-r border-line whitespace-nowrap",
         isActive ? "text-fg" : "text-muted hover:text-fg",

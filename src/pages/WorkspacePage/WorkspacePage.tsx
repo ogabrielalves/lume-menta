@@ -313,6 +313,8 @@ export function WorkspacePage() {
             : null;
 
   function handleShowTables() {
+    setIsSavedOpen(false);
+
     if (firstTableTab) {
       selectTab(firstTableTab.id);
       setTableView(firstTableTab.id, "data");
@@ -326,7 +328,7 @@ export function WorkspacePage() {
 
   const onNavigate = {
     home: () => void handleExit(),
-    tables: firstTableTab ? handleShowTables : undefined,
+    tables: handleShowTables,
     queries: handleShowQueries,
     saved: () => setIsSavedOpen(!isSavedOpen),
     structure: activeTableTab ? () => setTableView(activeTableTab.id, "structure") : undefined,
