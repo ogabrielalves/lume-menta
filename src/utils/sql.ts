@@ -1,3 +1,4 @@
+import { formatDialect, mysql, postgresql } from "sql-formatter";
 import { DEFAULT_SCHEMA } from "./constants";
 
 export type SqlTokenKind = "plain" | "keyword" | "function" | "string" | "number" | "comment";
@@ -87,6 +88,31 @@ export function triggerDefinitionSql(schema: string, name: string, engine = "pos
     "JOIN pg_namespace n ON n.oid = c.relnamespace",
     `WHERE n.nspname = ${schemaLiteral} AND t.tgname = ${nameLiteral} AND NOT t.tgisinternal;`,
   ].join("\n");
+}
+
+export function viewDefinitionSql(schema: string, name: string, engine = "postgresql"): string {
+  const qualifiedName = `${quoteIdentifier(schema, engine)}.${quoteIdentifier(name, engine)}`;
+  const header = quoteLiteral(`CREATE OR REPLACE VIEW ${qualifiedName} AS`);
+
+  if (isMysql(engine)) {
+    return [
+      `SELECT CAST(CONCAT(${header}, CHAR(10), view_definition, ';') AS CHAR CHARACTER SET utf8mb4) AS definition`,
+      "FROM information_schema.views",
+      `WHERE table_schema = ${quoteLiteral(schema)} AND table_name = ${quoteLiteral(name)};`,
+    ].join("\n");
+  }
+
+  return `SELECT ${header} || chr(10) || pg_get_viewdef(${quoteLiteral(qualifiedName)}::regclass, true) AS definition;`;
+}
+
+export function formatSql(sql: string, engine = "postgresql"): string {
+  const dialect = isMysql(engine) ? mysql : postgresql;
+
+  try {
+    return formatDialect(sql, { dialect, keywordCase: "upper" });
+  } catch {
+    return sql;
+  }
 }
 
 export function tokenizeSql(sql: string): SqlToken[] {

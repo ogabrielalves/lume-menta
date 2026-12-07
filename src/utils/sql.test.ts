@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   duplicateTableSql,
+  formatSql,
   functionDefinitionSql,
   getDefaultSchema,
   quoteIdentifier,
   tokenizeSql,
   triggerDefinitionSql,
+  viewDefinitionSql,
 } from "./sql";
 
 const kindsOf = (sql: string) =>
@@ -66,6 +68,46 @@ describe("triggerDefinitionSql", () => {
 
     expect(sql).toContain("n.nspname = 'public'");
     expect(sql).toContain("t.tgname = 'o''brien'");
+  });
+});
+
+describe("viewDefinitionSql", () => {
+  it("builds the create view statement from postgres", () => {
+    expect(viewDefinitionSql("public", "o'brien")).toBe(
+      `SELECT 'CREATE OR REPLACE VIEW "public"."o''brien" AS' || chr(10) || pg_get_viewdef('"public"."o''brien"'::regclass, true) AS definition;`,
+    );
+  });
+
+  it("reads the view definition from mysql", () => {
+    const sql = viewDefinitionSql("shop", "active_users", "mysql");
+
+    expect(sql).toContain("CREATE OR REPLACE VIEW `shop`.`active_users` AS");
+    expect(sql).toContain("table_schema = 'shop' AND table_name = 'active_users'");
+    expect(sql).toContain("AS CHAR CHARACTER SET utf8mb4) AS definition");
+  });
+});
+
+describe("formatSql", () => {
+  it("breaks a one-line view definition into clauses", () => {
+    const sql =
+      "CREATE OR REPLACE VIEW `v` AS\nselect `id`,`name` from `users` where (`active` = 1);";
+
+    expect(formatSql(sql, "mysql")).toBe(
+      [
+        "CREATE OR REPLACE VIEW `v` AS",
+        "SELECT",
+        "  `id`,",
+        "  `name`",
+        "FROM",
+        "  `users`",
+        "WHERE",
+        "  (`active` = 1);",
+      ].join("\n"),
+    );
+  });
+
+  it("returns the original text when it cannot be parsed", () => {
+    expect(formatSql("SELECT 'unterminated", "postgresql")).toBe("SELECT 'unterminated");
   });
 });
 

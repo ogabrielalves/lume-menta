@@ -8,6 +8,7 @@ export type TableMenuAction =
   | "copy"
   | "hide"
   | "create"
+  | "createView"
   | "selectTop"
   | "rename"
   | "duplicate"
@@ -21,6 +22,7 @@ export const VIEW_MENU_ENTRIES: ContextMenuEntry[] = [
   { id: "copy", label: "Copiar nome", icon: "copy" },
   { id: "hide", label: "Ocultar", icon: "eyeOff" },
   "separator",
+  { id: "createView", label: "SQL: Create", isMono: true },
   { id: "selectTop", label: "SQL: Select Top", isMono: true },
 ];
 

@@ -7,7 +7,7 @@ import { useTabStore } from "@/stores/tabStore";
 import { useNotifications } from "@/hooks/useNotifications";
 import { useSqlContext } from "@/hooks/useSqlContext";
 import { downloadTextFile, toCsv } from "@/utils/export";
-import { duplicateTableSql, quoteIdentifier } from "@/utils/sql";
+import { duplicateTableSql, formatSql, quoteIdentifier, viewDefinitionSql } from "@/utils/sql";
 import type { TableMenuAction } from "./tableMenu";
 
 const EXPORT_ROW_LIMIT = 100000;
@@ -51,6 +51,19 @@ export function useTableActions(
     notifications.success("Exportado", `${result.rows.length} linhas salvas em ${table}.csv.`);
   }
 
+  async function openViewDefinition(view: string) {
+    const result = await runStatement(viewDefinitionSql(schema, view, engine));
+    const definition = result.rows[0]?.[0];
+    const hasDefinition = typeof definition === "string";
+
+    if (!hasDefinition) {
+      notifications.error("Definição não encontrada", `Não foi possível ler a view ${view}.`);
+      return;
+    }
+
+    openQuery(formatSql(definition, engine));
+  }
+
   async function duplicateTable(table: string) {
     const copyName = `${table}_copia`;
     for (const statement of duplicateTableSql(schema, table, copyName, engine)) {
@@ -76,6 +89,8 @@ export function useTableActions(
           return onHide(table);
         case "create":
           return openQuery(await schemaService.getTableDdl(sessionId, schema, table));
+        case "createView":
+          return await openViewDefinition(table);
         case "selectTop":
           return openQuery(`SELECT *\nFROM ${qualifiedName(table)}\nLIMIT 100;`);
         case "duplicate":
