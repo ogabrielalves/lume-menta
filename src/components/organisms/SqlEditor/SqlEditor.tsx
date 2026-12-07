@@ -53,10 +53,13 @@ export function SqlEditor({ value, onChange, onRun, onSave, onSelectionChange }:
 
   return (
     <div
-      className="flex max-h-[45%] min-h-52 shrink-0 overflow-auto bg-editor py-4 font-mono text-sm leading-7"
+      className="flex min-h-0 flex-1 overflow-auto rounded-2xl border border-line-strong bg-editor py-3.5 font-mono text-[13.5px] leading-7"
       onClick={() => textareaRef.current?.focus()}
     >
-      <div aria-hidden="true" className="w-13 shrink-0 pr-4 text-right text-faint select-none">
+      <div
+        aria-hidden="true"
+        className="w-14 shrink-0 pr-5 text-right text-xs leading-7 text-dim select-none"
+      >
         {Array.from({ length: lineCount }, (_, index) => (
           <div key={index}>{index + 1}</div>
         ))}

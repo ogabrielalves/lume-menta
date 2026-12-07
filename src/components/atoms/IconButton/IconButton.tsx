@@ -17,8 +17,8 @@ export type IconButtonProps = Omit<
 };
 
 const TONE_CLASSES: Record<IconButtonTone, string> = {
-  default: "text-fg-soft",
-  muted: "text-muted",
+  default: "text-muted",
+  muted: "text-dim",
 };
 
 export function IconButton({
@@ -36,7 +36,7 @@ export function IconButton({
       aria-label={label}
       title={label}
       className={cx(
-        "flex size-9 shrink-0 items-center justify-center rounded-[7px] border-0 bg-transparent enabled:hover:bg-hover enabled:hover:text-fg disabled:opacity-45",
+        "flex size-10 shrink-0 items-center justify-center rounded-xl border-0 bg-transparent enabled:hover:bg-hover enabled:hover:text-fg disabled:opacity-45",
         TONE_CLASSES[tone],
       )}
     >

@@ -82,14 +82,13 @@ export function TableDiagramView({ sessionId, table, allTables, onBack }: TableD
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      <header className="flex flex-wrap items-center gap-3 border-b border-line bg-panel px-5 py-3">
+      <header className="flex flex-wrap items-center gap-3 border-b border-line px-6 py-4">
         <IconButton icon="back" label={t("structure.backToData")} onClick={onBack} />
         <div className="flex flex-col gap-0.5">
-          <span className="flex items-center gap-1.5 text-3xs font-semibold tracking-caps text-muted uppercase">
-            <span className="size-1 bg-accent-strong" />
+          <span className="font-mono text-2xs font-medium tracking-caps text-dim uppercase">
             {t("structure.erDiagram")}
           </span>
-          <h1 className="text-lg leading-tight font-bold tracking-tight">{focusTable}</h1>
+          <h1 className="text-xl leading-tight font-semibold tracking-tight">{focusTable}</h1>
         </div>
         <span className="flex-1" />
         <form
@@ -114,7 +113,7 @@ export function TableDiagramView({ sessionId, table, allTables, onBack }: TableD
         </form>
       </header>
 
-      <div className="relative min-h-0 flex-1 overflow-auto bg-app bg-dotgrid">
+      <div className="relative min-h-0 flex-1 overflow-auto bg-dotgrid">
         {renderCanvas()}
         {hasNoRelations && (
           <p className="absolute bottom-6 left-6 text-sm text-muted">{t("diagram.noRelations")}</p>
@@ -124,7 +123,7 @@ export function TableDiagramView({ sessionId, table, allTables, onBack }: TableD
       <div
         role="group"
         aria-label={t("diagram.zoom")}
-        className="absolute right-6 bottom-6 z-5 flex flex-col overflow-hidden rounded-lg border border-line-strong bg-card"
+        className="absolute right-6 bottom-6 z-5 flex flex-col overflow-hidden rounded-2xl border border-line-strong bg-raised shadow-card"
       >
         <button
           type="button"

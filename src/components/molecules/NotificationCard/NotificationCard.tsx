@@ -86,7 +86,7 @@ export function NotificationCard({
       <div
         role={isError ? "alert" : "status"}
         className={cx(
-          "relative flex min-h-[54px] items-center gap-3 overflow-hidden rounded-lg border border-l-[3px] border-line-strong bg-card py-2.5 pr-2 pl-3.5 shadow-toast",
+          "relative flex min-h-[54px] items-center gap-3 overflow-hidden rounded-xl border border-l-[3px] border-line-strong bg-raised py-2.5 pr-2 pl-3.5 shadow-toast",
           BORDER_CLASSES[kind],
         )}
       >

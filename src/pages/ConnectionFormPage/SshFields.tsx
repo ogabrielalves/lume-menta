@@ -34,11 +34,12 @@ export function SshFields({ values, setValue, hasStoredSecret }: SshFieldsProps)
   }
 
   return (
-    <div className="flex flex-col gap-4 pt-2">
+    <div className="flex flex-col gap-4">
       <div className="flex flex-wrap gap-4">
         <div className="min-w-56 flex-[1_1_16rem]">
           <FormField label={t("ssh.host")} htmlFor="ssh-host">
             <Input
+              variant="form"
               id="ssh-host"
               isMono
               autoComplete="off"
@@ -48,9 +49,10 @@ export function SshFields({ values, setValue, hasStoredSecret }: SshFieldsProps)
             />
           </FormField>
         </div>
-        <div className="w-32">
+        <div className="w-[110px]">
           <FormField label={t("connectionForm.port")} htmlFor="ssh-port">
             <Input
+              variant="form"
               id="ssh-port"
               isMono
               inputMode="numeric"
@@ -65,6 +67,7 @@ export function SshFields({ values, setValue, hasStoredSecret }: SshFieldsProps)
         <div className="min-w-56 flex-[1_1_16rem]">
           <FormField label={t("ssh.user")} htmlFor="ssh-user">
             <Input
+              variant="form"
               id="ssh-user"
               autoComplete="off"
               placeholder="ubuntu"
@@ -85,6 +88,7 @@ export function SshFields({ values, setValue, hasStoredSecret }: SshFieldsProps)
         <FormField label={t("ssh.keyPath")} htmlFor="ssh-key-path">
           <div className="flex gap-2">
             <Input
+              variant="form"
               id="ssh-key-path"
               isMono
               autoComplete="off"
@@ -102,6 +106,7 @@ export function SshFields({ values, setValue, hasStoredSecret }: SshFieldsProps)
 
       <FormField label={secretLabel} htmlFor="ssh-secret" isOptional={isKeyAuth}>
         <Input
+          variant="form"
           id="ssh-secret"
           type="password"
           autoComplete="off"

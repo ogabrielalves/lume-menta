@@ -397,6 +397,7 @@ export function WorkspacePage() {
                 key={tab.id}
                 title={tab.kind === "table" ? tab.table : tab.title}
                 icon={tab.kind === "table" ? "table" : "code"}
+                iconTone={tab.kind === "table" ? "warn" : "magenta"}
                 isActive={tab.id === activeTabId}
                 isDirty={
                   tab.kind === "table" ? dirtyTables.includes(tab.table) : isQueryUnsaved(tab)

@@ -44,7 +44,7 @@ const EMPTY_MESSAGES: Record<Section, MessageKey> = {
   triggers: "structure.emptyTriggers",
 };
 const HEADER_CELL =
-  "h-10 border-b border-line bg-panel px-4 text-left text-3xs font-semibold tracking-caps text-muted uppercase";
+  "h-11 border-b border-line-strong bg-chip px-4 text-left font-mono text-2xs font-semibold tracking-caps text-dim uppercase";
 const MONO_CELL = "h-11 border-b border-line px-4 font-mono text-xs";
 
 function countOf(structure: TableStructure, section: Section): number {
@@ -245,13 +245,13 @@ export function TableStructureView({
   function renderContent() {
     if (isLoading)
       return (
-        <div className="px-6">
+        <div className="px-10">
           <Spinner />
         </div>
       );
     if (error)
       return (
-        <div className="px-6">
+        <div className="px-10">
           <ErrorMessage message={error} />
         </div>
       );
@@ -259,24 +259,25 @@ export function TableStructureView({
     if (isSectionEmpty) return <EmptyState message={t(EMPTY_MESSAGES[section])} />;
 
     return (
-      <div className="mx-6 mb-6 shrink-0 overflow-auto rounded-lg border border-line bg-card">
+      <div className="mx-10 mb-7 shrink-0 overflow-auto rounded-2xl border border-line-strong bg-editor">
         <SectionTable structure={structure} section={section} columnFilter={columnFilter} />
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-0 flex-1 animate-fade-up flex-col overflow-auto bg-dotgrid">
-      <div className="flex flex-wrap items-center gap-3 px-6 pt-5">
+    <div className="flex min-h-0 flex-1 animate-fade-up flex-col overflow-auto">
+      <div className="flex flex-wrap items-start gap-4 px-10 pt-7">
         <IconButton icon="back" label={t("structure.backToData")} onClick={onBack} />
-        <div className="flex flex-col gap-0.5">
-          <span className="flex items-center gap-1.5 text-3xs font-semibold tracking-caps text-muted uppercase">
-            <span className="size-1 bg-accent-strong" />
+        <div className="flex flex-col gap-2">
+          <span className="font-mono text-2xs font-medium tracking-caps text-dim uppercase">
             {t("structure.title")}
           </span>
-          <h1 className="flex items-baseline gap-2 text-4xl leading-none font-bold tracking-tighter">
+          <h1 className="flex items-baseline gap-3 text-[40px] leading-none font-bold tracking-tighter">
             {table}
-            <span className="font-mono text-xs font-normal tracking-normal text-dim">{schema}</span>
+            <span className="font-mono text-[13px] font-normal tracking-normal text-dim">
+              {schema}
+            </span>
           </h1>
         </div>
         <span className="flex-1" />
@@ -286,7 +287,7 @@ export function TableStructureView({
       <div
         role="tablist"
         aria-label={t("structure.sections")}
-        className="flex gap-1 overflow-x-auto border-b border-line px-6 pt-2"
+        className="mx-10 mt-5 flex overflow-x-auto border-b border-line"
       >
         {SECTIONS.map((item) => {
           const isSelected = item === section;
@@ -299,17 +300,13 @@ export function TableStructureView({
               aria-selected={isSelected}
               onClick={() => setSection(item)}
               className={cx(
-                "h-10 border-0 border-b-2 bg-transparent px-4 text-[13px] whitespace-nowrap",
-                isSelected
-                  ? "border-accent-strong font-semibold text-fg"
-                  : "border-transparent font-medium text-muted",
+                "h-12 border-0 border-b-2 bg-transparent px-4 text-[13.5px] font-medium whitespace-nowrap",
+                isSelected ? "border-accent-strong text-fg" : "border-transparent text-muted",
               )}
             >
               {t(SECTION_LABELS[item])}
               {structure && (
-                <span className="ml-1.5 font-mono text-2xs text-muted">
-                  {countOf(structure, item)}
-                </span>
+                <span className="ml-2 font-mono text-2xs text-dim">{countOf(structure, item)}</span>
               )}
             </button>
           );
@@ -319,14 +316,14 @@ export function TableStructureView({
           role="tab"
           aria-selected={false}
           onClick={onOpenDiagram}
-          className="flex h-10 items-center gap-2 border-0 border-b-2 border-transparent bg-transparent px-4 text-[13px] font-medium whitespace-nowrap text-muted"
+          className="flex h-12 items-center gap-2 border-0 border-b-2 border-transparent bg-transparent px-4 text-[13.5px] font-medium whitespace-nowrap text-muted"
         >
           {t("structure.erDiagram")}
           <Icon name="external" size="sm" />
         </button>
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 px-6 py-5">
+      <div className="flex flex-wrap items-center gap-3 px-10 py-5">
         <div className="min-w-72 max-w-xl flex-1">
           <SearchInput
             label={t("structure.filterColumns")}

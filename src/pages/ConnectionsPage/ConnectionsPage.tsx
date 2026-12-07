@@ -31,7 +31,6 @@ import { ActivityPanel } from "./ActivityPanel";
 import { ConnectionListItem } from "./ConnectionListItem";
 import { HomeHero } from "./HomeHero";
 import { QuickAccessPanel } from "./QuickAccessPanel";
-import { StarField } from "@/components/particles/StarField";
 import { StatsRow } from "./StatsRow";
 import type { Stat } from "./StatsRow";
 import { ImportUrlModal } from "./ImportUrlModal";
@@ -176,24 +175,32 @@ export function ConnectionsPage() {
       label: t("stats.savedConnections"),
       value: String(connections.length).padStart(2, "0"),
       hint: activeSession ? t("stats.oneActive") : t("stats.noneActive"),
+      icon: "connection",
+      tone: "sky",
       isHintHighlighted: activeSession !== null,
     },
     {
       label: t("stats.queriesToday"),
       value: String(stats.queriesToday),
       hint: changeHint,
+      icon: "code",
+      tone: "magenta",
       isHintHighlighted: hasChange && isChangePositive,
     },
     {
       label: t("stats.rowsRead"),
       value: formatCompactNumber(stats.rowsLast7Days, t),
       hint: t("stats.last7Days"),
+      icon: "table",
+      tone: "warn",
       isHintHighlighted: false,
     },
     {
       label: t("stats.averageLatency"),
       value: stats.averageLatencyMs === null ? "—" : `${stats.averageLatencyMs} ms`,
       hint: t("stats.queriesAndReads"),
+      icon: "bolt",
+      tone: "accent",
       isHintHighlighted: false,
     },
   ];
@@ -241,10 +248,9 @@ export function ConnectionsPage() {
       crumbs={["Lume", t("connections.crumb")]}
       activeNav="home"
       onNavigate={{ home: () => undefined }}
-      background={<StarField />}
     >
-      <div className="flex min-h-0 flex-1 gap-[22px] overflow-auto px-6 pt-[22px] pb-5">
-        <section className="flex min-w-0 flex-1 animate-fade-up flex-col gap-4">
+      <div className="flex min-h-0 flex-1 flex-wrap content-start gap-6 overflow-auto px-10 py-8">
+        <section className="flex min-w-0 flex-[1_1_640px] animate-fade-up flex-col gap-6">
           <HomeHero
             greeting={getGreeting(now, t)}
             savedCount={connections.length}
@@ -259,13 +265,13 @@ export function ConnectionsPage() {
 
           <StatsRow stats={homeStats} />
 
-          <div className="flex items-center gap-3.5 px-0.5 pt-0.5">
+          <div className="-mb-2.5 flex flex-wrap items-center gap-2.5">
             <h2 className="text-[22px] font-semibold tracking-tight">{t("connections.title")}</h2>
-            <span className="font-mono text-[11.5px] text-dim">
+            <span className="font-mono text-xs font-medium text-dim">
               {String(connections.length).padStart(2, "0")}
             </span>
             <span className="flex-1" />
-            <div className="w-[220px]">
+            <div className="w-60">
               <SearchInput
                 label={t("connections.filterLabel")}
                 placeholder={t("connections.filterPlaceholder")}
@@ -295,33 +301,30 @@ export function ConnectionsPage() {
             />
           </div>
 
-          <div className="flex flex-col gap-1">
+          <div className="flex flex-col gap-3">
             <button
               type="button"
               onClick={handleNewConnection}
-              className="flex h-[58px] items-center gap-[13px] rounded-xl border border-dashed border-accent-strong bg-accent-soft px-3.5 text-left text-inherit hover:bg-accent-faint"
+              className="flex items-center gap-4 rounded-2xl border border-dashed border-line-strong bg-card px-[18px] py-3.5 text-left text-inherit shadow-card hover:border-accent-strong hover:bg-hover"
             >
-              <span className="flex size-[34px] items-center justify-center rounded-[10px] bg-accent text-accent-ink">
-                <Icon name="plus" size="lg" strokeWidth={2} />
+              <span className="flex w-11 items-center justify-center text-accent-strong">
+                <Icon name="plus" size="xl" strokeWidth={2} />
               </span>
-              <span className="flex flex-col gap-px">
-                <span className="text-[13.5px] font-semibold">{t("connections.new")}</span>
-                <span className="text-[11.5px] text-muted">{t("connections.newHint")}</span>
+              <span className="flex flex-col gap-[3px]">
+                <span className="text-[14.5px] font-semibold">{t("connections.new")}</span>
+                <span className="text-[12.5px] text-muted">{t("connections.newHint")}</span>
               </span>
             </button>
             {renderSavedList()}
           </div>
         </section>
 
-        <aside className="flex w-[372px] shrink-0 animate-slide-in flex-col gap-3.5">
+        <aside className="flex min-w-[280px] flex-[0_1_340px] animate-slide-in flex-col gap-5">
           <ActivityPanel events={feedEvents} now={now} />
           {hasRecentTables && (
             <QuickAccessPanel tables={recentTables} onOpen={handleOpenRecentTable} />
           )}
-          <div className="min-h-10 flex-1 rounded-[10px] border border-line bg-hatching" />
-          <span className="px-0.5 font-mono text-[11px] text-dim">
-            Lume Menta {appVersion ?? ""}
-          </span>
+          <span className="px-1 font-mono text-xs text-dim">Lume Menta {appVersion ?? ""}</span>
         </aside>
       </div>
 

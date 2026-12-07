@@ -38,16 +38,18 @@ type ConnectionFormPageProps = {
 type BusyAction = "test" | "connect" | "saveAndConnect" | "save" | null;
 
 type SectionProps = {
-  icon: "server" | "key" | "pencil";
+  icon: "server" | "key" | "pencil" | "plug";
   title: string;
   children: ReactNode;
 };
 
 function Section({ icon, title, children }: SectionProps) {
   return (
-    <section className="flex flex-col gap-3.5 rounded-lg border border-line bg-card p-4">
-      <h2 className="flex items-center gap-2 text-3xs font-semibold tracking-caps text-muted uppercase">
-        <Icon name={icon} />
+    <section className="flex flex-col gap-4 rounded-[22px] border border-line bg-card px-[22px] py-5 shadow-card">
+      <h2 className="flex items-center gap-2.5 font-mono text-2xs font-medium tracking-caps text-dim uppercase">
+        <span className="flex text-muted">
+          <Icon name={icon} />
+        </span>
         {title}
         <span className="h-px flex-1 bg-line" />
       </h2>
@@ -198,9 +200,9 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
           {t("connectionForm.delete")}
         </Button>
       )}
-      <span className="flex min-w-0 flex-1 items-center gap-2 text-xs text-muted">
+      <span className="flex min-w-0 flex-[1_1_320px] items-center gap-2.5 text-[13px] text-dim">
         <Icon name="lock" />
-        <span className="truncate">{t("connectionForm.passwordVaultNote")}</span>
+        <span>{t("connectionForm.passwordVaultNote")}</span>
       </span>
       <Button onClick={goBack}>{t("common.cancel")}</Button>
       <Button
@@ -219,13 +221,12 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
       </Button>
       <Button
         variant="primary"
-        size="lg"
         isLoading={busyAction === "saveAndConnect"}
         disabled={!canSubmit}
         onClick={() => void handleConnect(true)}
       >
+        <Icon name="plug" />
         {t("connectionForm.connectAndSave")}
-        <Icon name="arrow" />
       </Button>
     </>
   );
@@ -236,12 +237,12 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
         eyebrow={eyebrow}
         title={t("connectionForm.title")}
         description={t("connectionForm.description")}
-        width="lg"
+        step={editing ? null : { current: 2, total: 2 }}
         onClose={goBack}
         footer={footer}
       >
         <form
-          className="grid grid-cols-[minmax(0,1fr)_minmax(0,0.95fr)] items-start gap-5 p-6 max-lg:grid-cols-1"
+          className="grid grid-cols-2 items-start gap-5 px-[30px] py-6 max-lg:grid-cols-1"
           onSubmit={(event) => {
             event.preventDefault();
             handleSubmit();
@@ -251,6 +252,7 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
             <Section icon="server" title={t("connectionForm.server")}>
               <FormField label={t("connectionForm.name")} htmlFor="connection-name">
                 <Input
+                  variant="form"
                   id="connection-name"
                   autoComplete="off"
                   placeholder={t("connectionForm.namePlaceholder")}
@@ -261,6 +263,7 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
               {isFileBased ? (
                 <FormField label={t("connectionForm.sqlitePath")} htmlFor="database">
                   <Input
+                    variant="form"
                     id="database"
                     isMono
                     autoComplete="off"
@@ -271,9 +274,10 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
                 </FormField>
               ) : (
                 <>
-                  <div className="grid grid-cols-[minmax(0,1fr)_96px] gap-3">
+                  <div className="grid grid-cols-[minmax(0,1fr)_120px] gap-3.5">
                     <FormField label="Host" htmlFor="host">
                       <Input
+                        variant="form"
                         id="host"
                         isMono
                         autoComplete="off"
@@ -283,6 +287,7 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
                     </FormField>
                     <FormField label={t("connectionForm.port")} htmlFor="port">
                       <Input
+                        variant="form"
                         id="port"
                         isMono
                         inputMode="numeric"
@@ -295,6 +300,7 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
                   </div>
                   <FormField label={t("connectionForm.database")} htmlFor="database">
                     <Input
+                      variant="form"
                       id="database"
                       isMono
                       autoComplete="off"
@@ -311,6 +317,7 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
               <Section icon="key" title={t("connectionForm.credentials")}>
                 <FormField label={t("connectionForm.user")} htmlFor="user">
                   <Input
+                    variant="form"
                     id="user"
                     isMono
                     autoComplete="off"
@@ -320,7 +327,7 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
                   />
                 </FormField>
                 <FormField label={t("connectionForm.password")} htmlFor="password">
-                  <div className="flex items-center rounded-[7px] border border-line-strong bg-field focus-within:border-accent-strong">
+                  <div className="flex h-11 items-center rounded-2xl border border-line-strong bg-chip pr-1 focus-within:border-accent-strong">
                     <input
                       id="password"
                       type={isPasswordVisible ? "text" : "password"}
@@ -328,7 +335,7 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
                       placeholder={passwordPlaceholder}
                       value={values.password}
                       onChange={(event) => setValue("password", event.target.value)}
-                      className="h-9 min-w-0 flex-1 border-0 bg-transparent pl-3 font-mono text-[13px] text-fg outline-none"
+                      className="h-full min-w-0 flex-1 border-0 bg-transparent pl-3.5 font-mono text-[13.5px] text-fg outline-none"
                     />
                     <IconButton
                       icon={isPasswordVisible ? "eyeOff" : "eye"}
@@ -342,8 +349,8 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
             )}
 
             <Section icon="pencil" title={t("connectionForm.preferences")}>
-              <div className="flex flex-col gap-1.5">
-                <span className="text-3xs font-semibold tracking-caps text-muted uppercase">
+              <div className="flex flex-col gap-2">
+                <span className="font-mono text-2xs font-medium tracking-[0.12em] text-dim uppercase">
                   {t("connectionForm.color")}
                 </span>
                 <ColorPicker
@@ -376,28 +383,31 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
           </div>
 
           <div className="flex min-w-0 flex-col gap-4">
-            <section className="flex flex-col gap-3.5 rounded-lg border border-line bg-card p-4">
+            <Section icon="plug" title={t("connectionForm.connection")}>
               <div className="flex items-center gap-3">
-                <span className="flex size-9 items-center justify-center rounded-lg border border-line-strong bg-field">
-                  <DatabaseIcon engine={engine} size={22} />
+                <span className="flex w-8 shrink-0 justify-center">
+                  <DatabaseIcon engine={engine} size={28} />
                 </span>
                 <div className="flex min-w-0 flex-1 flex-col">
-                  <span className="text-[13px] font-semibold">{engineInfo.name}</span>
-                  <span className="text-2xs text-muted">{engineInfo.driver}</span>
+                  <span className="text-[15px] font-semibold">{engineInfo.name}</span>
+                  <span className="font-mono text-xs text-dim">{engineInfo.driver}</span>
                 </div>
                 <button
                   type="button"
                   onClick={() => goTo({ name: "connectionType" })}
-                  className="border-0 bg-transparent text-xs font-semibold text-accent-strong"
+                  className="border-0 bg-transparent text-[13px] font-semibold text-accent-strong hover:underline"
                 >
                   {t("connectionForm.change")}
                 </button>
               </div>
-              <div className="flex flex-col gap-1.5">
-                <span className="text-3xs font-semibold tracking-caps text-muted uppercase">
+              <div className="flex flex-col gap-2">
+                <span className="font-mono text-2xs font-medium tracking-[0.12em] text-dim uppercase">
                   {t("importUrl.label")}
                 </span>
-                <code className="rounded-lg border border-line bg-editor px-3 py-2.5 font-mono text-xs leading-normal break-all text-fg-soft">
+                <code
+                  title={connectionString}
+                  className="truncate rounded-2xl border border-line-strong bg-editor px-3.5 py-[13px] font-mono text-[13px] text-fg"
+                >
                   {connectionString}
                 </code>
               </div>
@@ -411,12 +421,14 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
                 <Icon name="bolt" />
                 {t("connectionForm.test")}
               </Button>
-            </section>
+            </Section>
 
             {!isFileBased && (
               <>
-                <h2 className="flex items-center gap-2 text-3xs font-semibold tracking-caps text-muted uppercase">
-                  <Icon name="lock" />
+                <h2 className="-mb-1 flex items-center gap-2.5 font-mono text-2xs font-medium tracking-caps text-dim uppercase">
+                  <span className="flex text-muted">
+                    <Icon name="shield" />
+                  </span>
                   {t("connectionForm.security")}
                 </h2>
                 <ToggleCard

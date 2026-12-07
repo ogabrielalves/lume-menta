@@ -19,7 +19,7 @@ export function SegmentedControl({ label, options, value, onChange }: SegmentedC
     <div
       role="group"
       aria-label={label}
-      className="flex rounded-[7px] border border-line-strong bg-field p-0.5"
+      className="flex gap-0.5 rounded-xl border border-line bg-card p-[3px] shadow-card"
     >
       {options.map((option) => {
         const isSelected = option.value === value;
@@ -33,9 +33,9 @@ export function SegmentedControl({ label, options, value, onChange }: SegmentedC
             title={option.hint}
             onClick={() => onChange(option.value)}
             className={cx(
-              "h-8 rounded-md border-0 px-3.5 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45",
+              "h-[34px] rounded-[9px] border-0 px-3.5 text-[13px] font-medium disabled:cursor-not-allowed disabled:opacity-45",
               isSelected
-                ? "bg-switch-active text-fg shadow-switch"
+                ? "bg-chip text-fg shadow-switch"
                 : "bg-transparent text-muted hover:text-fg",
             )}
           >

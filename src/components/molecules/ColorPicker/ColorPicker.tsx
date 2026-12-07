@@ -9,7 +9,7 @@ export type ColorPickerProps = {
 
 export function ColorPicker({ label, colors, value, onChange }: ColorPickerProps) {
   return (
-    <div role="group" aria-label={label} className="flex flex-wrap">
+    <div role="group" aria-label={label} className="-mx-1.5 flex flex-wrap">
       {colors.map((color) => {
         const isSelected = color.value === value;
 
@@ -20,10 +20,10 @@ export function ColorPicker({ label, colors, value, onChange }: ColorPickerProps
             aria-label={color.label}
             aria-pressed={isSelected}
             onClick={() => onChange(color.value)}
-            className="flex size-11 items-center justify-center rounded-full border-0 bg-transparent"
+            className="flex size-[42px] items-center justify-center rounded-full border-0 bg-transparent"
           >
             <span
-              className={`size-6 rounded-full border-2 border-card outline-2 outline-offset-2 ${
+              className={`size-7 rounded-full outline-2 outline-offset-[3px] ${
                 isSelected ? "outline-fg" : "outline-transparent"
               }`}
               style={{ backgroundColor: color.value }}

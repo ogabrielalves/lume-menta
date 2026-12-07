@@ -16,8 +16,8 @@ use super::DatabaseDriver;
 use crate::error::AppError;
 use crate::models::{
     Column, ColumnInfo, ConnectionParams, Diagram, DiagramColumn, DiagramTable, FilterOperator,
-    IndexInfo, ObjectKind, QueryResult, Relation, RowChange, RowKey, SchemaObject, TableFilter,
-    TableSort, TableStructure, TriggerInfo,
+    IndexInfo, ObjectKind, QueryResult, Relation, RowChange, RowInsert, RowKey, SchemaObject,
+    TableFilter, TableSort, TableStructure, TriggerInfo,
 };
 
 const MAX_CONNECTIONS: u32 = 5;
@@ -579,6 +579,29 @@ fn build_update_sql(
     )
 }
 
+fn find_column<'a>(columns: &'a [ColumnInfo], name: &str) -> Result<&'a ColumnInfo, AppError> {
+    columns
+        .iter()
+        .find(|column| column.name == name)
+        .ok_or_else(|| AppError::InvalidInput(format!("Coluna {name} não existe.")))
+}
+
+fn build_insert_sql(schema: &str, table: &str, targets: &[&ColumnInfo]) -> String {
+    let names = targets
+        .iter()
+        .map(|column| quote_identifier(&column.name))
+        .collect::<Vec<_>>()
+        .join(", ");
+    let placeholders = vec!["?"; targets.len()].join(", ");
+
+    format!(
+        "INSERT INTO {} ({}) VALUES ({})",
+        qualified_name(schema, table),
+        names,
+        placeholders
+    )
+}
+
 fn build_delete_sql(schema: &str, table: &str, key_columns: &[&str]) -> String {
     let conditions = key_columns
         .iter()
@@ -925,23 +948,19 @@ impl DatabaseDriver for MySqlDriver {
         })
     }
 
-    async fn update_rows(
+    async fn apply_changes(
         &self,
         schema: &str,
         table: &str,
         changes: &[RowChange],
+        inserts: &[RowInsert],
     ) -> Result<u64, AppError> {
         let columns = load_columns(&self.pool, schema, table).await?;
         let mut transaction = self.pool.begin().await?;
         let mut updated_rows = 0;
 
         for change in changes {
-            let target = columns
-                .iter()
-                .find(|column| column.name == change.column)
-                .ok_or_else(|| {
-                    AppError::InvalidInput(format!("Coluna {} não existe.", change.column))
-                })?;
+            let target = find_column(&columns, &change.column)?;
 
             let has_unknown_key = change
                 .key
@@ -977,6 +996,24 @@ impl DatabaseDriver for MySqlDriver {
                 )));
             }
 
+            updated_rows += 1;
+        }
+
+        for insert in inserts {
+            let targets = insert
+                .values
+                .iter()
+                .map(|value| find_column(&columns, &value.column))
+                .collect::<Result<Vec<_>, _>>()?;
+            let sql = build_insert_sql(schema, table, &targets);
+            let query = insert.values.iter().zip(&targets).fold(
+                sqlx::query(&sql),
+                |query, (value, target)| {
+                    query.bind(normalize_value(value.value.as_deref(), target))
+                },
+            );
+
+            query.execute(&mut *transaction).await?;
             updated_rows += 1;
         }
 
@@ -1271,6 +1308,25 @@ mod tests {
             "CREATE TRIGGER `audit` AFTER INSERT ON `users` FOR EACH ROW SET @x = 1"
         );
     }
+
+    #[test]
+    fn builds_insert_with_explicit_columns() {
+        let id = column("id", "int4", false);
+        let name = column("name", "text", true);
+
+        assert_eq!(
+            build_insert_sql("app", "users", &[&id, &name]),
+            "INSERT INTO `app`.`users` (`id`, `name`) VALUES (?, ?)"
+        );
+    }
+
+    #[test]
+    fn builds_insert_with_only_defaults() {
+        assert_eq!(
+            build_insert_sql("app", "users", &[]),
+            "INSERT INTO `app`.`users` () VALUES ()"
+        );
+    }
 }
 
 #[cfg(test)]
@@ -1447,21 +1503,21 @@ mod integration_tests {
 
         assert_eq!(
             driver
-                .update_rows(SCHEMA, "books", &[change("Livro C2")])
+                .apply_changes(SCHEMA, "books", &[change("Livro C2")], &[])
                 .await
                 .unwrap(),
             1
         );
         assert_eq!(
             driver
-                .update_rows(SCHEMA, "books", &[change("Livro C2")])
+                .apply_changes(SCHEMA, "books", &[change("Livro C2")], &[])
                 .await
                 .unwrap(),
             1
         );
         assert_eq!(
             driver
-                .update_rows(SCHEMA, "books", &[change("Livro C")])
+                .apply_changes(SCHEMA, "books", &[change("Livro C")], &[])
                 .await
                 .unwrap(),
             1

@@ -27,7 +27,7 @@ export function Modal({ title, onClose, actions, children }: ModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex animate-fade-in items-center justify-center bg-scrim p-6"
+      className="fixed inset-0 z-50 flex animate-fade-in rounded-window items-center justify-center bg-scrim p-6 backdrop-blur-sm"
       onMouseDown={(event) => handleBackdropMouseDown(event.target, event.currentTarget)}
     >
       <div
@@ -35,7 +35,7 @@ export function Modal({ title, onClose, actions, children }: ModalProps) {
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="flex w-full max-w-lg animate-pop flex-col gap-5 rounded-[20px] border border-line-strong bg-card p-7"
+        className="flex w-full max-w-lg animate-pop flex-col gap-5 rounded-[22px] border border-line-strong bg-raised p-7 shadow-lift"
       >
         <h2 className="text-xl font-bold tracking-tight">{title}</h2>
         {children}

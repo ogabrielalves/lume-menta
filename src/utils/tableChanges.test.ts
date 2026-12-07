@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import type { Column } from "@/types/generated/Column";
 import {
   buildChangeSql,
+  buildInsertSql,
+  cloneRowEdits,
+  removeRowEdits,
+  toRowInserts,
   cellToEditableText,
   countEditedRows,
   editKey,
@@ -57,5 +61,64 @@ describe("tableChanges", () => {
     ]);
 
     expect(countEditedRows(edits)).toBe(2);
+  });
+
+  it("ignores edits of new rows when building updates", () => {
+    const edits = new Map([[editKey(2, "owner_name"), "Nova"]]);
+
+    expect(toRowChanges(edits, rows, columns, ["id"])).toEqual([]);
+  });
+
+  it("builds row changes that set a value to null", () => {
+    const edits = new Map([[editKey(0, "owner_name"), null]]);
+    const changes = toRowChanges(edits, rows, columns, ["id"]);
+
+    expect(buildChangeSql("accounts", changes)).toEqual([
+      "UPDATE accounts SET owner_name = NULL WHERE id = 'a1';",
+    ]);
+  });
+
+  it("builds inserts only with the filled columns of each new row", () => {
+    const edits = new Map<string, string | null>([
+      [editKey(2, "owner_name"), "Caio"],
+      [editKey(3, "id"), null],
+    ]);
+
+    expect(toRowInserts(edits, 2, 3, columns)).toEqual([
+      { values: [{ column: "owner_name", value: "Caio" }] },
+      { values: [{ column: "id", value: null }] },
+      { values: [] },
+    ]);
+  });
+
+  it("renders insert SQL with defaults for empty rows", () => {
+    const inserts = [{ values: [{ column: "owner_name", value: "O'Neil" }] }, { values: [] }];
+
+    expect(buildInsertSql("accounts", inserts)).toEqual([
+      "INSERT INTO accounts (owner_name) VALUES ('O''Neil');",
+      "INSERT INTO accounts DEFAULT VALUES;",
+    ]);
+    expect(buildInsertSql("accounts", [{ values: [] }], "mysql")).toEqual([
+      "INSERT INTO accounts () VALUES ();",
+    ]);
+  });
+
+  it("clones a row into pending edits skipping the primary key", () => {
+    const next = cloneRowEdits(new Map(), ["b2", "Bia"], columns, 2, ["id"]);
+
+    expect([...next.entries()]).toEqual([[editKey(2, "owner_name"), "Bia"]]);
+  });
+
+  it("removes rows and shifts the edits of the rows below", () => {
+    const edits = new Map([
+      [editKey(2, "owner_name"), "x"],
+      [editKey(3, "owner_name"), "y"],
+      [editKey(4, "owner_name"), "z"],
+    ]);
+
+    expect([...removeRowEdits(edits, [3]).entries()]).toEqual([
+      [editKey(2, "owner_name"), "x"],
+      [editKey(3, "owner_name"), "z"],
+    ]);
   });
 });

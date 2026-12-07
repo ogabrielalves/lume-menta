@@ -1,4 +1,4 @@
-import { GLOW_BLOBS, STARS } from "@/utils/stars";
+import { STARS } from "@/utils/stars";
 
 export function StarField() {
   return (
@@ -7,19 +7,6 @@ export function StarField() {
       className="pointer-events-none absolute inset-0 overflow-hidden"
       style={{ opacity: "var(--star-visibility)" }}
     >
-      {GLOW_BLOBS.map((blob) => (
-        <span
-          key={`${blob.left}-${blob.top}`}
-          className="absolute rounded-full bg-accent blur-[60px]"
-          style={{
-            left: `${blob.left}%`,
-            top: `${blob.top}%`,
-            width: blob.size,
-            height: blob.size,
-            opacity: blob.opacity,
-          }}
-        />
-      ))}
       {STARS.map((star, index) => (
         <span
           key={index}

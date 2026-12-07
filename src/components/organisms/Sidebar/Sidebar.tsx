@@ -24,12 +24,14 @@ export function Sidebar({
   children,
 }: SidebarProps) {
   return (
-    <aside className="flex min-h-0 w-[272px] shrink-0 animate-fade-in flex-col border-r border-line bg-panel">
-      <div className="flex flex-col gap-3 px-3 pt-3 pb-2">
+    <aside className="flex min-h-0 w-[280px] shrink-0 animate-fade-in flex-col border-r border-line bg-panel">
+      <div className="flex flex-col gap-3 px-4 pt-4 pb-2">
         <SearchInput label={searchLabel} value={searchValue} onChange={onSearchChange} />
-        <div className="flex items-center gap-2 px-1 pt-1">
-          <h2 className="text-3xs font-semibold tracking-caps text-muted uppercase">{title}</h2>
-          <Badge>{count}</Badge>
+        <div className="flex items-center gap-2 px-1 pt-1.5">
+          <h2 className="min-w-0 flex-1 truncate font-mono text-2xs font-medium tracking-caps text-dim uppercase">
+            {title}
+          </h2>
+          <Badge variant="neutral">{count}</Badge>
           {headerAction}
         </div>
       </div>

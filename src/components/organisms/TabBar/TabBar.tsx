@@ -13,7 +13,7 @@ export function TabBar({ label, addLabel, onAdd, children }: TabBarProps) {
     <div
       role="tablist"
       aria-label={label}
-      className="flex h-10 shrink-0 items-stretch overflow-x-auto border-b border-line bg-panel"
+      className="flex h-12 shrink-0 items-stretch overflow-x-auto border-b border-line bg-panel"
     >
       {children}
       <span className="flex items-center px-1.5">

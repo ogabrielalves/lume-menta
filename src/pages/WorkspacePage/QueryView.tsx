@@ -229,7 +229,7 @@ export function QueryView({
 
   return (
     <SplitPaneLayout panel={jsonPanel}>
-      <div className="flex flex-wrap items-center gap-2.5 border-b border-line bg-panel px-5 py-3">
+      <div className="flex flex-wrap items-center gap-3.5 px-6 py-4">
         {isRunning ? (
           <Button variant="danger" onClick={() => void cancel()}>
             <Icon name="close" />
@@ -239,7 +239,7 @@ export function QueryView({
           <Button variant="primary" disabled={!canRun} onClick={handleRun}>
             <Icon name="play" />
             {t("query.run")}
-            <span className="rounded-sm bg-code-key px-1.5 py-0.5 font-mono text-3xs font-medium">
+            <span className="rounded-[5px] bg-code-key px-1.5 py-0.5 font-mono text-2xs font-medium">
               Ctrl ↵
             </span>
           </Button>
@@ -251,59 +251,63 @@ export function QueryView({
           onChange={() => undefined}
         />
         <span className="flex-1" />
-        <span className="text-xs text-dim">{t("query.selectionHint")}</span>
+        <span className="text-[12.5px] text-dim">{t("query.selectionHint")}</span>
       </div>
 
-      <SqlEditor
-        value={sql}
-        onChange={handleSqlChange}
-        onRun={handleRun}
-        onSave={onSave}
-        onSelectionChange={setSelectedSql}
-      />
-
-      <div className="flex flex-wrap items-center gap-3 border-y border-line bg-panel px-5 py-2.5">
-        <h2 className="border-b-2 border-accent-strong py-1.5 text-[13px] font-semibold">
-          {t("query.results")}
-        </h2>
-        {hasColumns && result && (
-          <Badge size="md">
-            {describeSelection(
-              "rows",
-              { rowStart: 0, rowEnd: result.rows.length - 1, columnStart: 0, columnEnd: 0 },
-              t,
-            )}
-          </Badge>
-        )}
-        {result && (
-          <span className="font-mono text-xs text-dim">
-            {t("query.affectedShort", { count: result.affectedRows })} · {result.elapsedMs} ms
-            {result.hasMore ? ` · ${t("query.hasMore")}` : ""}
-          </span>
-        )}
+      <div className="mx-6 flex max-h-[45%] min-h-52 shrink-0 flex-col">
+        <SqlEditor
+          value={sql}
+          onChange={handleSqlChange}
+          onRun={handleRun}
+          onSave={onSave}
+          onSelectionChange={setSelectedSql}
+        />
       </div>
 
-      <div className="min-h-0 flex-1 overflow-hidden bg-app">{renderResult()}</div>
+      <section className="mx-6 mt-4 mb-6 flex min-h-0 flex-1 flex-col overflow-hidden rounded-2xl border border-line-strong bg-editor">
+        <div className="flex h-[46px] shrink-0 items-center gap-3 border-b border-line px-2">
+          <h2 className="flex items-center self-stretch border-b-2 border-accent-strong px-3.5 text-[13px] font-semibold">
+            {t("query.results")}
+          </h2>
+          {hasColumns && result && (
+            <Badge size="md">
+              {describeSelection(
+                "rows",
+                { rowStart: 0, rowEnd: result.rows.length - 1, columnStart: 0, columnEnd: 0 },
+                t,
+              )}
+            </Badge>
+          )}
+          {result && (
+            <span className="font-mono text-xs text-dim">
+              {t("query.affectedShort", { count: result.affectedRows })} · {result.elapsedMs} ms
+              {result.hasMore ? ` · ${t("query.hasMore")}` : ""}
+            </span>
+          )}
+        </div>
 
-      <footer className="flex shrink-0 flex-wrap items-center gap-2.5 border-t border-line bg-panel px-5 py-2.5">
-        <span className="flex-1" />
-        <Button
-          isActive={isJsonOpen}
-          aria-pressed={isJsonOpen}
-          onClick={() => setIsJsonOpen(!isJsonOpen)}
-        >
-          <Icon name="braces" />
-          {t("query.viewJson")}
-        </Button>
-        <Button disabled={!hasColumns} onClick={() => handleExport("csv")}>
-          <Icon name="download" />
-          CSV
-        </Button>
-        <Button disabled={!hasColumns} onClick={() => handleExport("json")}>
-          <Icon name="download" />
-          JSON
-        </Button>
-      </footer>
+        <div className="min-h-0 flex-1 overflow-hidden">{renderResult()}</div>
+
+        <footer className="flex shrink-0 flex-wrap items-center gap-2.5 border-t border-line px-4 py-2.5">
+          <span className="flex-1" />
+          <Button
+            isActive={isJsonOpen}
+            aria-pressed={isJsonOpen}
+            onClick={() => setIsJsonOpen(!isJsonOpen)}
+          >
+            <Icon name="braces" />
+            {t("query.viewJson")}
+          </Button>
+          <Button disabled={!hasColumns} onClick={() => handleExport("csv")}>
+            <Icon name="download" />
+            CSV
+          </Button>
+          <Button disabled={!hasColumns} onClick={() => handleExport("json")}>
+            <Icon name="download" />
+            JSON
+          </Button>
+        </footer>
+      </section>
       {menu && (
         <ContextMenu
           title={menuTitle}

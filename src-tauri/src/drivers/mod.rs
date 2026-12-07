@@ -7,8 +7,8 @@ use async_trait::async_trait;
 
 use crate::error::AppError;
 use crate::models::{
-    ConnectionParams, Diagram, QueryResult, RowChange, RowKey, SchemaObject, TableFilter,
-    TableSort, TableStructure,
+    ConnectionParams, Diagram, QueryResult, RowChange, RowInsert, RowKey, SchemaObject,
+    TableFilter, TableSort, TableStructure,
 };
 
 pub use mysql::MySqlDriver;
@@ -38,11 +38,12 @@ pub trait DatabaseDriver: Send + Sync {
     async fn describe_table(&self, schema: &str, table: &str) -> Result<TableStructure, AppError>;
     async fn get_table_ddl(&self, schema: &str, table: &str) -> Result<String, AppError>;
     async fn get_diagram(&self, schema: &str, table: &str) -> Result<Diagram, AppError>;
-    async fn update_rows(
+    async fn apply_changes(
         &self,
         schema: &str,
         table: &str,
         changes: &[RowChange],
+        inserts: &[RowInsert],
     ) -> Result<u64, AppError>;
     async fn delete_rows(
         &self,

@@ -12,6 +12,7 @@ import { getTypeKind } from "@/utils/columnTypes";
 import { getSelectionBounds, isCellInBounds } from "@/utils/selection";
 import type { SelectionBounds, SelectionMode, TableSelection } from "@/utils/selection";
 import { cellToEditableText, editKey, getEditedRowIndexes } from "@/utils/tableChanges";
+import type { PendingEdits } from "@/utils/tableChanges";
 
 export type ForeignKeyTarget = { table: string; column: string };
 
@@ -22,7 +23,8 @@ export type DataTableProps = {
   onSelectionChange: (selection: TableSelection) => void;
   onOpenMenu?: (x: number, y: number) => void;
   editableColumns?: ReadonlySet<string>;
-  pendingValues?: ReadonlyMap<string, string>;
+  pendingValues?: PendingEdits;
+  newRowStart?: number;
   onEditCell?: (rowIndex: number, columnName: string, value: string) => void;
   sort?: TableSort | null;
   onToggleSort?: (columnName: string) => void;
@@ -36,7 +38,7 @@ type MeasureColumnWidthArgs = {
   column: Column;
   columnIndex: number;
   rows: JsonValue[][];
-  pendingValues: ReadonlyMap<string, string>;
+  pendingValues: PendingEdits;
   hasSort: boolean;
 };
 
@@ -56,16 +58,17 @@ const AUTOFIT_BUFFER = 4;
 const OVERSCAN_ROWS = 12;
 const MONO_TYPES = /^(uuid|int|float|numeric|timestamp|date|time|bool|oid|serial)/;
 const EMPTY_COLUMNS: ReadonlySet<string> = new Set();
-const EMPTY_VALUES: ReadonlyMap<string, string> = new Map();
+const EMPTY_VALUES: PendingEdits = new Map();
 const EMPTY_FOREIGN_KEYS: ReadonlyMap<string, ForeignKeyTarget> = new Map();
 const EDGE = "var(--color-accent-strong)";
 
-type CellContentProps = { value: JsonValue };
+type CellContentProps = { value: JsonValue; isDefault: boolean };
 
-function CellContent({ value }: CellContentProps) {
+function CellContent({ value, isDefault }: CellContentProps) {
   const isNull = value === null;
   const isObject = typeof value === "object";
 
+  if (isDefault) return <span className="font-mono text-xs text-dim italic">DEFAULT</span>;
   if (isNull) return <span className="text-xs text-dim italic">NULL</span>;
   if (isObject) return <>{JSON.stringify(value)}</>;
   return <>{String(value)}</>;
@@ -163,6 +166,7 @@ export function DataTable({
   onOpenMenu,
   editableColumns = EMPTY_COLUMNS,
   pendingValues = EMPTY_VALUES,
+  newRowStart = rows.length,
   onEditCell,
   sort = null,
   onToggleSort,
@@ -182,6 +186,14 @@ export function DataTable({
     estimateSize: () => ROW_HEIGHT,
     overscan: OVERSCAN_ROWS,
   });
+  const isColumnSelection = selection?.mode === "columns";
+  const focusRow = isColumnSelection ? null : (selection?.focus.row ?? null);
+
+  useEffect(() => {
+    const hasFocusRow = focusRow !== null;
+
+    if (hasFocusRow) virtualizer.scrollToIndex(focusRow, { align: "auto" });
+  }, [focusRow, virtualizer]);
 
   const columnsKey = columns.map((column) => column.name).join("\u0000");
   const columnTracks = columns.map((column) => {
@@ -322,7 +334,7 @@ export function DataTable({
       <div role="table" aria-rowcount={rows.length + 1} style={{ minWidth }}>
         <div
           role="row"
-          className="sticky top-0 z-10 grid h-10 border-b border-line-strong bg-panel text-xs select-none"
+          className="sticky top-0 z-10 grid h-11 border-b border-line-strong bg-solid text-xs select-none"
           style={{ gridTemplateColumns }}
         >
           <div
@@ -406,6 +418,7 @@ export function DataTable({
               bounds !== null &&
               rowIndex >= bounds.rowStart &&
               rowIndex <= bounds.rowEnd;
+            const isNewRow = rowIndex >= newRowStart;
             const isRowEdited = editedRows.has(rowIndex);
 
             return (
@@ -413,7 +426,10 @@ export function DataTable({
                 key={virtualRow.key}
                 role="row"
                 aria-rowindex={rowNumber + 1}
-                className="group absolute top-0 left-0 grid w-full border-b border-line-row bg-app text-[13px] text-fg-soft select-none hover:bg-hover"
+                className={cx(
+                  "group absolute top-0 left-0 grid w-full border-b border-line-row text-[13px] text-fg-soft select-none hover:bg-hover",
+                  isNewRow && "bg-accent-faint",
+                )}
                 style={{
                   gridTemplateColumns,
                   height: virtualRow.size,
@@ -428,6 +444,7 @@ export function DataTable({
                   className={cx(
                     "flex cursor-pointer items-center justify-center",
                     isRowEdited && "shadow-[inset_3px_0_0_var(--color-warn)]",
+                    isNewRow && "shadow-[inset_3px_0_0_var(--color-accent-strong)]",
                   )}
                 >
                   <span
@@ -435,12 +452,14 @@ export function DataTable({
                       "flex size-6 items-center justify-center rounded font-mono text-xs font-semibold",
                       isRowSelected
                         ? "bg-accent text-accent-ink"
-                        : isRowEdited
-                          ? "text-warn"
-                          : "text-dim",
+                        : isNewRow
+                          ? "text-accent-strong"
+                          : isRowEdited
+                            ? "text-warn"
+                            : "text-dim",
                     )}
                   >
-                    {rowNumber}
+                    {isNewRow ? "+" : rowNumber}
                   </span>
                 </div>
                 {row.map((originalValue, columnIndex) => {
@@ -450,7 +469,8 @@ export function DataTable({
                   const value: JsonValue = isEdited
                     ? (pendingValues.get(key) ?? null)
                     : originalValue;
-                  const isEditable = editableColumns.has(column.name);
+                  const isEditable = isNewRow || editableColumns.has(column.name);
+                  const isDefault = isNewRow && !isEdited;
                   const isEditing =
                     editing?.rowIndex === rowIndex && editing.columnName === column.name;
                   const isMonoColumn = MONO_TYPES.test(column.typeName);
@@ -514,7 +534,7 @@ export function DataTable({
                       ) : (
                         <>
                           <span className="truncate">
-                            <CellContent value={value} />
+                            <CellContent value={value} isDefault={isDefault} />
                           </span>
                           {canOpenForeignKey && (
                             <button

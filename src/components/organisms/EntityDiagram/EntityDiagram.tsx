@@ -80,13 +80,13 @@ export function EntityDiagram({ layout, focusTable, zoom, onFocusTable }: Entity
             <div
               key={table.name}
               className={cx(
-                "absolute overflow-hidden rounded-[10px] border bg-card",
+                "absolute overflow-hidden rounded-2xl border bg-raised shadow-card",
                 isFocus ? "border-accent-strong" : "border-line-strong",
               )}
               style={{ left: x, top: y, width: DIAGRAM_CARD_WIDTH }}
             >
-              <header className="flex h-13 items-center gap-2.5 bg-panel px-4">
-                <span className="text-accent-strong">
+              <header className="flex h-13 items-center gap-2.5 bg-chip px-4">
+                <span className="text-warn">
                   <Icon name="table" />
                 </span>
                 <button

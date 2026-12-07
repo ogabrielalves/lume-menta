@@ -142,12 +142,3 @@ export const STARS: Star[] = STAR_DATA.map(([left, top, size, alpha, duration, d
   delay,
   hasGlow: glow === 1,
 }));
-
-export type GlowBlob = { left: number; top: number; size: number; opacity: number };
-
-export const GLOW_BLOBS: GlowBlob[] = [
-  { left: 13.5, top: 15.7, size: 150, opacity: 0.13 },
-  { left: 80.8, top: 11.1, size: 190, opacity: 0.09 },
-  { left: 52.8, top: 83.3, size: 230, opacity: 0.1 },
-  { left: 93.8, top: 70.4, size: 130, opacity: 0.08 },
-];

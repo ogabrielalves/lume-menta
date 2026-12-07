@@ -2,7 +2,8 @@ use tauri::State;
 
 use crate::error::AppError;
 use crate::models::{
-    Diagram, QueryResult, RowChange, RowKey, SchemaObject, TableFilter, TableSort, TableStructure,
+    Diagram, QueryResult, RowChange, RowInsert, RowKey, SchemaObject, TableFilter, TableSort,
+    TableStructure,
 };
 use crate::services::schema_service;
 use crate::state::AppState;
@@ -78,8 +79,10 @@ pub async fn apply_table_changes(
     schema: String,
     table: String,
     changes: Vec<RowChange>,
+    inserts: Vec<RowInsert>,
 ) -> Result<u64, AppError> {
-    schema_service::apply_table_changes(&state, &session_id, &schema, &table, changes).await
+    schema_service::apply_table_changes(&state, &session_id, &schema, &table, changes, inserts)
+        .await
 }
 
 #[tauri::command]

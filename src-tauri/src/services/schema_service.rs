@@ -1,6 +1,7 @@
 use crate::error::AppError;
 use crate::models::{
-    Diagram, QueryResult, RowChange, RowKey, SchemaObject, TableFilter, TableSort, TableStructure,
+    Diagram, QueryResult, RowChange, RowInsert, RowKey, SchemaObject, TableFilter, TableSort,
+    TableStructure,
 };
 use crate::state::AppState;
 
@@ -23,8 +24,9 @@ fn ensure_table_name(table: &str) -> Result<(), AppError> {
     ))
 }
 
-fn validate_changes(changes: &[RowChange]) -> Result<(), AppError> {
-    let has_changes = !changes.is_empty();
+fn validate_changes(changes: &[RowChange], inserts: &[RowInsert]) -> Result<(), AppError> {
+    let total = changes.len() + inserts.len();
+    let has_changes = total > 0;
 
     if !has_changes {
         return Err(AppError::InvalidInput(
@@ -32,7 +34,7 @@ fn validate_changes(changes: &[RowChange]) -> Result<(), AppError> {
         ));
     }
 
-    let is_too_large = changes.len() > MAX_CHANGES_PER_BATCH;
+    let is_too_large = total > MAX_CHANGES_PER_BATCH;
 
     if is_too_large {
         return Err(AppError::InvalidInput(format!(
@@ -159,12 +161,15 @@ pub async fn apply_table_changes(
     schema: &str,
     table: &str,
     changes: Vec<RowChange>,
+    inserts: Vec<RowInsert>,
 ) -> Result<u64, AppError> {
     ensure_table_name(table)?;
-    validate_changes(&changes)?;
+    validate_changes(&changes, &inserts)?;
     let driver = state.driver(session_id).await?;
 
-    driver.update_rows(schema, table, &changes).await
+    driver
+        .apply_changes(schema, table, &changes, &inserts)
+        .await
 }
 
 pub async fn count_table_rows(
@@ -236,12 +241,12 @@ mod tests {
 
     #[test]
     fn rejects_empty_change_list() {
-        assert!(validate_changes(&[]).is_err());
+        assert!(validate_changes(&[], &[]).is_err());
     }
 
     #[test]
     fn rejects_changes_without_primary_key() {
-        assert!(validate_changes(&[change(&[])]).is_err());
+        assert!(validate_changes(&[change(&[])], &[]).is_err());
     }
 
     #[test]
@@ -250,12 +255,19 @@ mod tests {
             .map(|_| change(&["id"]))
             .collect();
 
-        assert!(validate_changes(&batch).is_err());
+        assert!(validate_changes(&batch, &[]).is_err());
     }
 
     #[test]
     fn accepts_valid_changes() {
-        assert!(validate_changes(&[change(&["id"])]).is_ok());
+        assert!(validate_changes(&[change(&["id"])], &[]).is_ok());
+    }
+
+    #[test]
+    fn accepts_inserts_without_updates() {
+        let insert = RowInsert { values: vec![] };
+
+        assert!(validate_changes(&[], &[insert]).is_ok());
     }
 
     #[test]

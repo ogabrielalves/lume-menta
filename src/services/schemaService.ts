@@ -1,6 +1,7 @@
 import type { Diagram } from "@/types/generated/Diagram";
 import type { QueryResult } from "@/types/generated/QueryResult";
 import type { RowChange } from "@/types/generated/RowChange";
+import type { RowInsert } from "@/types/generated/RowInsert";
 import type { RowKey } from "@/types/generated/RowKey";
 import type { SchemaObject } from "@/types/generated/SchemaObject";
 import type { TableFilter } from "@/types/generated/TableFilter";
@@ -53,8 +54,9 @@ export function applyTableChanges(
   schema: string,
   table: string,
   changes: RowChange[],
+  inserts: RowInsert[],
 ): Promise<number> {
-  return invokeCommand("apply_table_changes", { sessionId, schema, table, changes });
+  return invokeCommand("apply_table_changes", { sessionId, schema, table, changes, inserts });
 }
 
 export function deleteTableRows(

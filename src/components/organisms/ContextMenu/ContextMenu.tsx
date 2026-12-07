@@ -63,7 +63,7 @@ export function ContextMenu({ title, x, y, entries, onSelect, onClose }: Context
       <div
         role="menu"
         aria-label={title}
-        className="fixed z-30 flex w-[262px] animate-pop flex-col rounded-[10px] border border-line-strong bg-raised p-1.5 text-[13px] shadow-menu"
+        className="fixed z-30 flex w-[262px] animate-pop flex-col rounded-[14px] border border-line-strong bg-raised p-1.5 text-[13px] shadow-menu"
         style={{ top, left }}
       >
         <div className="px-2.5 pt-1.5 pb-2 font-mono text-2xs font-semibold text-fg">{title}</div>
@@ -79,7 +79,7 @@ export function ContextMenu({ title, x, y, entries, onSelect, onClose }: Context
               role="menuitem"
               onClick={() => onSelect(entry.id)}
               className={cx(
-                "flex h-8 items-center gap-3 rounded-md border-0 bg-transparent px-2.5 text-left hover:bg-hover",
+                "flex h-9 items-center gap-3 rounded-lg border-0 bg-transparent px-2.5 text-left hover:bg-hover",
                 entry.isDanger ? "text-danger" : "text-fg",
                 entry.isMono && "font-mono text-xs",
               )}

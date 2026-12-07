@@ -24,10 +24,10 @@ export function SavedQueryListItem({
     <div
       onContextMenu={(event) => onOpenMenu(event, query)}
       className={cx(
-        "group flex shrink-0 items-center rounded-lg border",
+        "group flex shrink-0 items-center rounded-[10px] border",
         isCurrent
-          ? "border-line-strong bg-card text-fg"
-          : "border-transparent text-fg-soft hover:bg-hover",
+          ? "border-accent-strong/50 bg-chip text-fg"
+          : "border-transparent text-muted hover:bg-hover",
       )}
     >
       <button
@@ -36,13 +36,11 @@ export function SavedQueryListItem({
         onClick={() => onOpen(query)}
         className="flex min-w-0 flex-1 items-center gap-2.5 border-0 bg-transparent py-2 pr-1 pl-3 text-left text-inherit"
       >
-        <span className={isCurrent ? "text-accent-strong" : "text-dim"}>
+        <span className="text-magenta">
           <Icon name="code" />
         </span>
         <span className="flex min-w-0 flex-col">
-          <span className={cx("truncate text-[13px]", isCurrent && "font-semibold")}>
-            {query.name}
-          </span>
+          <span className="truncate text-[13.5px]">{query.name}</span>
           <span className="truncate text-xs text-dim">
             {formatTimeAgo(query.updatedAt / 1000, Date.now(), t)}
           </span>

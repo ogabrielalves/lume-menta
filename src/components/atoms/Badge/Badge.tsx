@@ -12,16 +12,16 @@ export type BadgeProps = {
 };
 
 const VARIANT_CLASSES: Record<BadgeVariant, string> = {
-  accent: "rounded bg-accent-soft text-accent-strong",
-  warn: "rounded bg-warn-soft text-warn",
-  sky: "rounded bg-sky-soft text-sky",
-  danger: "rounded bg-danger-soft text-danger",
-  neutral: "rounded border border-line-strong bg-field font-medium text-fg-soft",
+  accent: "rounded-lg bg-accent-soft text-accent-strong",
+  warn: "rounded-lg bg-warn-soft text-warn",
+  sky: "rounded-lg bg-sky-soft text-sky",
+  danger: "rounded-lg bg-danger-soft text-danger",
+  neutral: "rounded-lg bg-chip font-semibold text-muted",
 };
 
 const SIZE_CLASSES: Record<BadgeSize, string> = {
   sm: "px-2 py-0.5 text-2xs",
-  md: "px-2.5 py-1 text-xs",
+  md: "rounded-[10px] px-[11px] py-1.5 text-2xs",
 };
 
 export function Badge({
@@ -33,10 +33,10 @@ export function Badge({
   return (
     <span
       className={cx(
-        "inline-flex items-center gap-1 whitespace-nowrap font-semibold",
+        "inline-flex items-center gap-1 font-mono whitespace-nowrap font-semibold",
         VARIANT_CLASSES[variant],
         SIZE_CLASSES[size],
-        isUppercase && "tracking-wider uppercase",
+        isUppercase && "tracking-[0.08em] uppercase",
       )}
     >
       {children}

@@ -1,10 +1,12 @@
-import { quoteIdentifier } from "./sql";
+import { isMysql, quoteIdentifier } from "./sql";
 import type { Column } from "@/types/generated/Column";
+import type { RowInsert } from "@/types/generated/RowInsert";
 import type { RowKey } from "@/types/generated/RowKey";
 import type { RowChange } from "@/types/generated/RowChange";
 import type { JsonValue } from "@/types/generated/serde_json/JsonValue";
 
-export type PendingEdits = ReadonlyMap<string, string>;
+export type PendingValue = string | null;
+export type PendingEdits = ReadonlyMap<string, PendingValue>;
 
 const SIMPLE_IDENTIFIER = /^[a-z_][a-z0-9_]*$/;
 const KEY_SEPARATOR = ":";
@@ -40,7 +42,11 @@ export function toRowChanges(
     columns.findIndex((column) => column.name === name),
   );
 
-  return [...edits.entries()].map(([key, value]) => {
+  const existingEdits = [...edits.entries()].filter(
+    ([key]) => parseEditKey(key).rowIndex < rows.length,
+  );
+
+  return existingEdits.map(([key, value]) => {
     const { rowIndex, columnName } = parseEditKey(key);
     const row = rows[rowIndex];
 
@@ -96,6 +102,92 @@ export function buildChangeSql(
 
     return `UPDATE ${formatIdentifier(table, engine)} SET ${formatIdentifier(change.column, engine)} = ${value} WHERE ${conditions};`;
   });
+}
+
+export function toRowInserts(
+  edits: PendingEdits,
+  firstNewRow: number,
+  newRowCount: number,
+  columns: Column[],
+): RowInsert[] {
+  return Array.from({ length: newRowCount }, (_, offset) => {
+    const rowIndex = firstNewRow + offset;
+    const filledColumns = columns.filter((column) => edits.has(editKey(rowIndex, column.name)));
+
+    return {
+      values: filledColumns.map((column) => ({
+        column: column.name,
+        value: edits.get(editKey(rowIndex, column.name)) ?? null,
+      })),
+    };
+  });
+}
+
+export function buildInsertSql(
+  table: string,
+  inserts: RowInsert[],
+  engine = "postgresql",
+): string[] {
+  const tableName = formatIdentifier(table, engine);
+  const emptyInsert = isMysql(engine)
+    ? `INSERT INTO ${tableName} () VALUES ();`
+    : `INSERT INTO ${tableName} DEFAULT VALUES;`;
+
+  return inserts.map((insert) => {
+    const hasValues = insert.values.length > 0;
+
+    if (!hasValues) return emptyInsert;
+
+    const names = insert.values.map((item) => formatIdentifier(item.column, engine)).join(", ");
+    const values = insert.values
+      .map((item) => (item.value === null ? "NULL" : formatLiteral(item.value)))
+      .join(", ");
+
+    return `INSERT INTO ${tableName} (${names}) VALUES (${values});`;
+  });
+}
+
+export function cloneRowEdits(
+  edits: PendingEdits,
+  sourceRow: JsonValue[],
+  columns: Column[],
+  targetRow: number,
+  skippedColumns: string[],
+): Map<string, PendingValue> {
+  const next = new Map(edits);
+
+  columns.forEach((column, columnIndex) => {
+    const isSkipped = skippedColumns.includes(column.name);
+
+    if (isSkipped) return;
+
+    const value = sourceRow[columnIndex];
+    const pendingValue = value === null ? null : cellToEditableText(value);
+
+    next.set(editKey(targetRow, column.name), pendingValue);
+  });
+
+  return next;
+}
+
+export function removeRowEdits(
+  edits: PendingEdits,
+  removedRows: number[],
+): Map<string, PendingValue> {
+  const removed = new Set(removedRows);
+  const next = new Map<string, PendingValue>();
+
+  edits.forEach((value, key) => {
+    const { rowIndex, columnName } = parseEditKey(key);
+    const isRemoved = removed.has(rowIndex);
+
+    if (isRemoved) return;
+
+    const shift = removedRows.filter((row) => row < rowIndex).length;
+    next.set(editKey(rowIndex - shift, columnName), value);
+  });
+
+  return next;
 }
 
 export function getEditedRowIndexes(edits: PendingEdits): Set<number> {

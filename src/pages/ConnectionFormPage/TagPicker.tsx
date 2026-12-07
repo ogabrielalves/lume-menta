@@ -40,11 +40,11 @@ export function TagPicker({ tags, onChange }: TagPickerProps) {
   }
 
   return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-3xs font-semibold tracking-caps text-muted uppercase">
+    <div className="flex flex-col gap-2.5">
+      <span className="font-mono text-2xs font-medium tracking-[0.12em] text-dim uppercase">
         {t("tags.title")}
       </span>
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-2">
         {shownTags.map((tag) => {
           const isSelected = tags.includes(tag);
 
@@ -59,7 +59,7 @@ export function TagPicker({ tags, onChange }: TagPickerProps) {
                 !isSelected && "opacity-45 hover:opacity-80",
               )}
             >
-              <Badge variant={getTagTone(tag)} isUppercase>
+              <Badge variant={getTagTone(tag)} size="md" isUppercase>
                 {tag}
                 {isSelected && !presetTags.includes(tag) && <Icon name="close" size="sm" />}
               </Badge>
@@ -79,13 +79,13 @@ export function TagPicker({ tags, onChange }: TagPickerProps) {
               handleKeyDown(event.key);
             }}
             onBlur={handleSubmit}
-            className="h-6 w-32 rounded border border-line-strong bg-field px-2 text-xs text-fg"
+            className="h-[30px] w-36 rounded-[10px] border border-line-strong bg-chip px-2.5 font-mono text-2xs text-fg"
           />
         ) : (
           <button
             type="button"
             onClick={() => setIsAdding(true)}
-            className="h-6 rounded border border-dashed border-line-strong bg-transparent px-2 text-2xs text-muted hover:text-fg"
+            className="h-[30px] rounded-[10px] border border-dashed border-line-strong bg-transparent px-[11px] font-mono text-2xs font-medium text-muted hover:text-fg"
           >
             {t("tags.add")}
           </button>

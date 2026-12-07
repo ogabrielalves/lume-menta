@@ -1,4 +1,4 @@
-import { BeveledPanel } from "@/components/molecules/BeveledPanel";
+import { GlassPanel } from "@/components/molecules/GlassPanel";
 import { Icon } from "@/components/particles/Icon";
 import type { IconName } from "@/components/particles/Icon";
 import type { ActivityEvent, ActivityKind } from "@/utils/activity";
@@ -37,41 +37,38 @@ export function ActivityPanel({ events, now }: ActivityPanelProps) {
   const hasEvents = events.length > 0;
 
   return (
-    <BeveledPanel>
-      <div className="px-[17px] pt-[15px] pb-[9px]">
-        <div className="flex items-center gap-2.5">
-          <span className="flex items-center gap-[7px] text-3xs font-semibold tracking-caps text-fg-soft uppercase">
-            <span className="size-1 rounded-[1px] bg-accent-strong" />
-            {t("activity.title")}
-          </span>
-        </div>
+    <GlassPanel>
+      <div className="px-[22px] pt-5 pb-2">
+        <h2 className="font-mono text-2xs font-medium tracking-caps text-dim uppercase">
+          {t("activity.title")}
+        </h2>
         {hasEvents ? (
-          <ul className="mt-[7px] flex flex-col">
+          <ul className="mt-2 flex flex-col">
             {events.map((event) => {
               const { text, subject } = describe(event, t);
 
               return (
                 <li
                   key={event.id}
-                  className="flex items-start gap-[11px] border-b border-line py-[9px]"
+                  className="flex items-start gap-3 border-b border-line py-3 last:border-b-0"
                 >
-                  <span className="w-10 shrink-0 pt-0.5 font-mono text-[11px] text-dim">
+                  <span className="w-11 shrink-0 pt-0.5 font-mono text-xs text-dim">
                     {formatEventTime(event.at, now, t)}
                   </span>
-                  <span className="flex pt-px text-accent-strong">
+                  <span className="flex pt-0.5 text-dim">
                     <Icon name={ACTIVITY_ICONS[event.kind]} size="sm" />
                   </span>
-                  <span className="min-w-0 flex-1 text-[12.5px] leading-[1.45] text-fg-soft">
-                    {text} <span className="font-mono text-[11.5px] text-fg">{subject}</span>
+                  <span className="min-w-0 flex-1 text-[13.5px] leading-[1.45] text-fg">
+                    {text} <span className="font-mono text-[12.5px]">{subject}</span>
                   </span>
                 </li>
               );
             })}
           </ul>
         ) : (
-          <p className="py-3 text-[12.5px] text-muted">{t("activity.empty")}</p>
+          <p className="py-3 text-[13px] text-muted">{t("activity.empty")}</p>
         )}
       </div>
-    </BeveledPanel>
+    </GlassPanel>
   );
 }

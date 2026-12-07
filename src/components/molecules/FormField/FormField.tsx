@@ -12,14 +12,14 @@ export function FormField({ label, htmlFor, isOptional = false, children }: Form
   const { t } = useTranslation();
 
   return (
-    <div className="flex min-w-0 flex-col gap-1.5">
+    <div className="flex min-w-0 flex-col gap-2">
       <label
         htmlFor={htmlFor}
-        className="text-3xs font-semibold tracking-caps text-muted uppercase"
+        className="font-mono text-2xs font-medium tracking-[0.12em] text-dim uppercase"
       >
         {label}
         {isOptional && (
-          <span className="ml-1.5 font-normal tracking-normal text-dim normal-case">
+          <span className="ml-1.5 font-sans font-normal tracking-normal text-faint normal-case">
             {t("common.optional")}
           </span>
         )}

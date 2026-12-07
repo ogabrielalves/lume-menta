@@ -20,6 +20,8 @@ const ICON_PATHS = {
   plus: <path d="M12 4.5V19.5M4.5 12H19.5" />,
   minus: <path d="M4.5 12H19.5" />,
   close: <path d="M5.6 5.6 18.4 18.4M18.4 5.6 5.6 18.4" />,
+  maximize: <path d="M5.4 5.4h13.2v13.2H5.4z" />,
+  restore: <path d="M5.4 8.6h10v10h-10zM8.6 8.6V5.4h10v10h-3.2" />,
   check: <path d="M4.6 12.4 9.6 17.4 19.4 6.6" />,
   pencil: <path d="M4.6 19.4 6.2 14 16.4 3.8l3.8 3.8L10 17.8zM14 6.2l3.8 3.8" />,
   trash: (

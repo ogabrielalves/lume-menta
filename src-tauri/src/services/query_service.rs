@@ -44,7 +44,7 @@ mod tests {
     use super::*;
     use crate::drivers::DatabaseDriver;
     use crate::models::{
-        Diagram, RowChange, RowKey, SchemaObject, TableFilter, TableSort, TableStructure,
+        Diagram, RowChange, RowInsert, RowKey, SchemaObject, TableFilter, TableSort, TableStructure,
     };
 
     struct SlowDriver;
@@ -96,11 +96,12 @@ mod tests {
             Err(AppError::Cancelled)
         }
 
-        async fn update_rows(
+        async fn apply_changes(
             &self,
             _schema: &str,
             _table: &str,
             _changes: &[RowChange],
+            _inserts: &[RowInsert],
         ) -> Result<u64, AppError> {
             Err(AppError::Cancelled)
         }

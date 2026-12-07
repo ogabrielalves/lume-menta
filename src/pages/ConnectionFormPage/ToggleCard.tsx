@@ -29,22 +29,22 @@ export function ToggleCard({
   const shouldShowDetails = isOn && children !== undefined;
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center gap-3 rounded-lg border border-line bg-card px-3.5 py-3">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-md border border-line-strong bg-field text-accent-strong">
+    <div className="rounded-[22px] border border-line bg-card shadow-card">
+      <div className="flex items-center gap-4 px-5 py-4">
+        <span className="flex text-accent-strong">
           <Icon name={icon} size="lg" />
         </span>
-        <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span id={id} className="flex items-center gap-2 text-[13px] font-semibold">
+        <div className="flex min-w-0 flex-1 flex-col gap-[3px]">
+          <span id={id} className="flex items-center gap-2 text-sm font-semibold">
             {title}
             {badge}
           </span>
-          <span className="text-xs text-muted">{description}</span>
+          <span className="text-[12.5px] text-dim">{description}</span>
         </div>
         <Switch isOn={isOn} isDisabled={isDisabled} labelledBy={id} onToggle={onToggle} />
       </div>
       {shouldShowDetails && (
-        <div className="animate-expand rounded-lg border border-l-2 border-line border-l-accent-strong bg-card px-3.5 py-3">
+        <div className="flex animate-expand flex-col gap-4 border-t border-line px-5 pt-[18px] pb-5">
           {children}
         </div>
       )}

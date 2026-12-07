@@ -40,13 +40,19 @@ import {
 import type { TableSelection } from "@/utils/selection";
 import {
   buildChangeSql,
+  buildInsertSql,
   cellToEditableText,
+  cloneRowEdits,
   editKey,
+  removeRowEdits,
   toRowChanges,
+  toRowInserts,
   toRowKeys,
 } from "@/utils/tableChanges";
+import type { PendingEdits, PendingValue } from "@/utils/tableChanges";
 
 type RowMenuState = { x: number; y: number };
+type CellTarget = { rowIndex: number; columnName: string };
 
 type TableDataViewProps = {
   sessionId: string;
@@ -108,7 +114,8 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isJsonOpen, setIsJsonOpen] = useState(false);
-  const [edits, setEdits] = useState<ReadonlyMap<string, string>>(new Map());
+  const [edits, setEdits] = useState<PendingEdits>(new Map());
+  const [newRowCount, setNewRowCount] = useState(0);
   const [isSqlOpen, setIsSqlOpen] = useState(false);
   const [isApplying, setIsApplying] = useState(false);
   const setTableDirty = useTabStore((state) => state.setTableDirty);
@@ -149,12 +156,32 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
       ),
     [canEdit, columns, primaryColumns],
   );
-  const hasChanges = edits.size > 0;
+  const nullableColumns = useMemo(
+    () =>
+      new Set(structure?.columns.filter((item) => item.isNullable).map((item) => item.name) ?? []),
+    [structure],
+  );
+  const displayRows = useMemo(
+    () => [
+      ...rows,
+      ...Array.from({ length: newRowCount }, () => columns.map((): JsonValue => null)),
+    ],
+    [rows, columns, newRowCount],
+  );
+  const hasChanges = edits.size > 0 || newRowCount > 0;
   const changes = useMemo(
     () => toRowChanges(edits, rows, columns, primaryColumns),
     [edits, rows, columns, primaryColumns],
   );
-  const sqlLines = useMemo(() => buildChangeSql(table, changes, engine), [table, changes, engine]);
+  const inserts = useMemo(
+    () => toRowInserts(edits, rows.length, newRowCount, columns),
+    [edits, rows.length, newRowCount, columns],
+  );
+  const pendingCount = changes.length + inserts.length;
+  const sqlLines = useMemo(
+    () => [...buildChangeSql(table, changes, engine), ...buildInsertSql(table, inserts, engine)],
+    [table, changes, inserts, engine],
+  );
   const isReadOnlyTable = structure !== null && !canEdit;
   const editHint = isReadOnlyTable ? t("tableData.readOnlyHint") : t("tableData.editHint");
 
@@ -180,37 +207,56 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
 
   const selectedColumn = columns.some((item) => item.name === column) ? column : columns[0]?.name;
   const bounds =
-    selection && rows.length > 0
-      ? getSelectionBounds(selection, rows.length, columns.length)
+    selection && displayRows.length > 0
+      ? getSelectionBounds(selection, displayRows.length, columns.length)
       : null;
   const selectionMode = selection?.mode ?? "rows";
   const selectedRowIndex = bounds?.rowStart ?? 0;
-  const jsonSlice = bounds ? sliceSelection(columns, rows, bounds) : null;
+  const jsonSlice = bounds ? sliceSelection(columns, displayRows, bounds) : null;
   const jsonData = jsonSlice ? toJsonData(jsonSlice.columns, jsonSlice.rows) : null;
   const selectedRowCount = bounds ? bounds.rowEnd - bounds.rowStart + 1 : 0;
   const selectionLabel = bounds ? describeSelection(selectionMode, bounds, t) : "";
-  const canDeleteSelection = canEdit && selectionMode === "rows";
+  const selectedRowIndexes = Array.from(
+    { length: selectedRowCount },
+    (_, offset) => selectedRowIndex + offset,
+  );
+  const isRowBasedSelection = selectionMode !== "columns";
+  const isOnlyNewRowsSelected = selectedRowIndex >= rows.length;
+  const hasNewRowSelected = selectedRowIndexes.some((index) => index >= rows.length);
+  const isMixedSelection = hasNewRowSelected && !isOnlyNewRowsSelected;
+  const canChangeRows = canEdit && isRowBasedSelection && bounds !== null;
+  const canDeleteSelection = canChangeRows && !isMixedSelection;
+  const nullTargets = bounds ? findNullTargets() : [];
+  const canSetNull = canEdit && nullTargets.length > 0;
   const isSingleRowSelected = selectedRowCount === 1;
   const deleteLabel = isSingleRowSelected
     ? t("tableData.deleteOne")
     : t("tableData.deleteOther", { count: selectedRowCount });
-  const menuEntries: ContextMenuEntry[] = [
+  const cloneLabel = isSingleRowSelected
+    ? t("tableData.cloneOne")
+    : t("tableData.cloneOther", { count: selectedRowCount });
+  const copyEntries: ContextMenuEntry[] = [
     { id: "copyJson", label: t("copyAs.json"), icon: "json" },
     { id: "copyMarkdown", label: t("copyAs.markdown"), icon: "list" },
     { id: "copySql", label: t("copyAs.sql"), icon: "code" },
     { id: "copyText", label: t("copyAs.text"), icon: "copy" },
-    ...(canDeleteSelection
-      ? [
-          "separator" as const,
-          {
-            id: "delete",
-            label: deleteLabel,
-            icon: "trash" as const,
-            isDanger: true,
-          },
-        ]
-      : []),
   ];
+  const nullEntries: ContextMenuEntry[] = canSetNull
+    ? ["separator", { id: "setNull", label: t("tableData.setNull"), icon: "minus" }]
+    : [];
+  const rowEntries: ContextMenuEntry[] = canEdit
+    ? [
+        "separator",
+        { id: "addRow", label: t("tableData.addRow"), icon: "plus" },
+        ...(canChangeRows
+          ? [{ id: "cloneRow", label: cloneLabel, icon: "duplicate" as const }]
+          : []),
+        ...(canDeleteSelection
+          ? [{ id: "delete", label: deleteLabel, icon: "trash" as const, isDanger: true }]
+          : []),
+      ]
+    : [];
+  const menuEntries: ContextMenuEntry[] = [...copyEntries, ...nullEntries, ...rowEntries];
   const isSingleSelection = selectionLabel.startsWith("1 ");
   const menuTitle = isSingleSelection
     ? t("selection.selectedOne", { label: selectionLabel })
@@ -219,7 +265,7 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
   const isListOperator = LIST_OPERATORS.includes(operator);
   const hasFilterValue = value.trim().length > 0;
   const shouldApplyFilter = isNullOperator || hasFilterValue;
-  const hasNoRows = rows.length === 0;
+  const hasNoRows = displayRows.length === 0;
   const isFirstLoad = isLoading && hasNoRows;
   const totalPages = totalRows === null ? undefined : Math.max(1, Math.ceil(totalRows / PAGE_SIZE));
   const hasNextPage = totalPages === undefined ? hasMore : page + 1 < totalPages;
@@ -244,24 +290,102 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
     openTableWithFilter(target.table, filter);
   }
 
-  function handleEditCell(rowIndex: number, columnName: string, newValue: string) {
+  function findNullTargets(): CellTarget[] {
+    if (!bounds) return [];
+
+    return selectedRowIndexes.flatMap((rowIndex) => {
+      const isNewRow = rowIndex >= rows.length;
+
+      return columns
+        .slice(bounds.columnStart, bounds.columnEnd + 1)
+        .filter((item) => nullableColumns.has(item.name))
+        .filter((item) => isNewRow || editableColumns.has(item.name))
+        .map((item) => ({ rowIndex, columnName: item.name }));
+    });
+  }
+
+  function setPendingValue(
+    next: Map<string, PendingValue>,
+    rowIndex: number,
+    columnName: string,
+    newValue: PendingValue,
+  ) {
     const columnIndex = columns.findIndex((item) => item.name === columnName);
-    const original = cellToEditableText(rows[rowIndex]?.[columnIndex]);
+    const isNewRow = rowIndex >= rows.length;
+    const original = isNewRow ? undefined : rows[rowIndex]?.[columnIndex];
+    const originalValue = original === null ? null : cellToEditableText(original);
+    const isUnchanged = isNewRow ? newValue === "" : newValue === originalValue;
     const key = editKey(rowIndex, columnName);
-    const next = new Map(edits);
-    const isUnchanged = newValue === original;
 
     if (isUnchanged) {
       next.delete(key);
-    } else {
-      next.set(key, newValue);
+      return;
     }
+
+    next.set(key, newValue);
+  }
+
+  function handleEditCell(rowIndex: number, columnName: string, newValue: string) {
+    const next = new Map(edits);
+    setPendingValue(next, rowIndex, columnName, newValue);
+    setEdits(next);
+  }
+
+  function handleSetNull() {
+    const next = new Map(edits);
+
+    nullTargets.forEach((target) => {
+      setPendingValue(next, target.rowIndex, target.columnName, null);
+    });
 
     setEdits(next);
   }
 
+  function selectRow(rowIndex: number) {
+    setSelection({
+      mode: "rows",
+      anchor: { row: rowIndex, column: 0 },
+      focus: { row: rowIndex, column: 0 },
+    });
+  }
+
+  function handleAddRow() {
+    const newRowIndex = displayRows.length;
+
+    setNewRowCount(newRowCount + 1);
+    selectRow(newRowIndex);
+  }
+
+  function handleCloneRows() {
+    const firstCloneIndex = displayRows.length;
+    const next = selectedRowIndexes.reduce<Map<string, PendingValue>>(
+      (current, rowIndex, offset) => {
+        const sourceRow = columns.map((item, columnIndex) => {
+          const key = editKey(rowIndex, item.name);
+          const hasPending = current.has(key);
+
+          return hasPending ? (current.get(key) ?? null) : displayRows[rowIndex][columnIndex];
+        });
+
+        return cloneRowEdits(current, sourceRow, columns, firstCloneIndex + offset, primaryColumns);
+      },
+      new Map(edits),
+    );
+
+    setEdits(next);
+    setNewRowCount(newRowCount + selectedRowCount);
+    selectRow(firstCloneIndex + selectedRowCount - 1);
+  }
+
+  function handleRemoveNewRows() {
+    setEdits(removeRowEdits(edits, selectedRowIndexes));
+    setNewRowCount(newRowCount - selectedRowCount);
+    setSelection(FIRST_ROW_SELECTION);
+  }
+
   function handleDiscard() {
     setEdits(new Map());
+    setNewRowCount(0);
     setIsSqlOpen(false);
   }
 
@@ -269,8 +393,15 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
     setIsApplying(true);
 
     try {
-      const appliedCount = await schemaService.applyTableChanges(sessionId, schema, table, changes);
+      const appliedCount = await schemaService.applyTableChanges(
+        sessionId,
+        schema,
+        table,
+        changes,
+        inserts,
+      );
       setEdits(new Map());
+      setNewRowCount(0);
       setIsSqlOpen(false);
       recordActivity({ kind: "apply", subject: table, rows: appliedCount });
       await reload();
@@ -308,7 +439,7 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
 
     if (!bounds) return;
 
-    const slice = sliceSelection(columns, rows, bounds);
+    const slice = sliceSelection(columns, displayRows, bounds);
 
     if (id === "copyJson") {
       void copyToClipboard(
@@ -338,7 +469,12 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
       );
     }
 
+    if (id === "setNull") handleSetNull();
+    if (id === "addRow") handleAddRow();
+    if (id === "cloneRow") handleCloneRows();
+
     if (id === "delete") {
+      if (isOnlyNewRowsSelected) return handleRemoveNewRows();
       if (hasChanges) return warnAboutPendingChanges();
 
       setIsConfirmingDelete(true);
@@ -349,11 +485,7 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
     setIsDeleting(true);
 
     try {
-      const selectedIndexes = Array.from(
-        { length: selectedRowCount },
-        (_, offset) => selectedRowIndex + offset,
-      );
-      const keys = toRowKeys(selectedIndexes, rows, columns, primaryColumns);
+      const keys = toRowKeys(selectedRowIndexes, rows, columns, primaryColumns);
       const deletedCount = await schemaService.deleteTableRows(sessionId, schema, table, keys);
       setIsConfirmingDelete(false);
       setSelection(FIRST_ROW_SELECTION);
@@ -408,7 +540,8 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
     return (
       <DataTable
         columns={columns}
-        rows={rows}
+        rows={displayRows}
+        newRowStart={rows.length}
         selection={selection}
         onSelectionChange={setSelection}
         onOpenMenu={(x, y) => setMenu({ x, y })}
@@ -435,14 +568,14 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
   return (
     <SplitPaneLayout panel={jsonPanel}>
       <form
-        className="flex flex-wrap items-center gap-2.5 px-5 pt-4 pb-2"
+        className="flex flex-wrap items-center gap-3 px-6 pt-5 pb-3.5"
         onSubmit={(event) => {
           event.preventDefault();
           handleSubmit();
         }}
       >
-        <h1 className="mr-2 text-[17px] font-bold tracking-tight">{table}</h1>
-        <span className="order-last basis-full text-xs text-dim">{editHint}</span>
+        <h1 className="mr-2 text-xl font-semibold tracking-tight">{table}</h1>
+        <span className="order-last basis-full pt-1 text-[12.5px] text-dim">{editHint}</span>
         <Select
           label={t("tableData.column")}
           value={selectedColumn ?? ""}
@@ -484,11 +617,11 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
         </Button>
       </form>
 
-      <div className="mt-1 min-h-0 flex-1 overflow-hidden border-t border-line bg-app">
+      <div className="mx-6 min-h-0 flex-1 overflow-hidden rounded-2xl border border-line-strong bg-editor">
         {renderGrid()}
       </div>
 
-      <footer className="flex shrink-0 flex-wrap items-center gap-4 border-t border-line bg-panel px-5 py-2.5">
+      <footer className="flex min-h-16 shrink-0 flex-wrap items-center gap-4 px-6 py-3">
         <span className="font-mono text-xs text-fg-soft">
           {hasNoRows ? (
             t("selection.rowOther", { count: 0 })
@@ -511,7 +644,7 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
         <span className="flex-1" />
         {hasChanges ? (
           <PendingChangesBar
-            count={edits.size}
+            count={pendingCount}
             sqlLines={sqlLines}
             isSqlOpen={isSqlOpen}
             isApplying={isApplying}
@@ -540,6 +673,7 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
           <Icon name="braces" />
           {t("query.viewJson")}
         </Button>
+        {canEdit && <IconButton icon="plus" label={t("tableData.addRow")} onClick={handleAddRow} />}
         <IconButton icon="refresh" label={t("tableData.reload")} onClick={handleReload} />
       </footer>
       {menu && (

@@ -15,10 +15,10 @@ const KIND_ICONS: Record<ObjectKind, IconName> = {
   trigger: "bolt",
 };
 
-const KIND_COLORS: Record<ObjectKind, string | null> = {
-  table: null,
-  view: "text-warn",
-  function: "text-accent-strong",
+const KIND_COLORS: Record<ObjectKind, string> = {
+  table: "text-warn",
+  view: "text-sky",
+  function: "text-violet",
   trigger: "text-orange",
 };
 
@@ -48,9 +48,9 @@ export function TableListItem({
       <button
         type="button"
         onClick={() => onOpen(name)}
-        className="flex h-[34px] shrink-0 items-center gap-2.5 rounded-lg border border-transparent bg-transparent pr-2.5 pl-3 text-left text-[13px] text-fg-soft hover:bg-hover"
+        className="flex h-[38px] shrink-0 items-center gap-2.5 rounded-[10px] border border-transparent bg-transparent pr-2.5 pl-3 text-left text-[13.5px] text-muted hover:bg-hover"
       >
-        <span className={KIND_COLORS[kind] ?? "text-dim"}>
+        <span className={KIND_COLORS[kind]}>
           <Icon name={KIND_ICONS[kind]} />
         </span>
         <span className="truncate">{name}</span>
@@ -63,10 +63,10 @@ export function TableListItem({
       <div
         onContextMenu={(event) => onOpenMenu(event, name)}
         className={cx(
-          "group flex h-[34px] shrink-0 items-center rounded-lg border",
+          "group flex h-[38px] shrink-0 items-center rounded-[10px] border",
           isCurrent
-            ? "border-line-strong bg-card text-fg"
-            : "border-transparent text-fg-soft hover:bg-hover",
+            ? "border-accent-strong/50 bg-chip text-fg"
+            : "border-transparent text-muted hover:bg-hover",
         )}
       >
         <button
@@ -87,11 +87,10 @@ export function TableListItem({
           aria-current={isCurrent ? "page" : undefined}
           onClick={() => onOpen(name)}
           className={cx(
-            "flex h-full min-w-0 flex-1 items-center gap-2.5 border-0 bg-transparent pr-2.5 pl-0.5 text-left text-[13px] text-inherit",
-            isCurrent && "font-semibold",
+            "flex h-full min-w-0 flex-1 items-center gap-2.5 border-0 bg-transparent pr-2.5 pl-0.5 text-left text-[13.5px] text-inherit",
           )}
         >
-          <span className={KIND_COLORS[kind] ?? (isCurrent ? "text-accent-strong" : "text-dim")}>
+          <span className={KIND_COLORS[kind]}>
             <Icon name={KIND_ICONS[kind]} />
           </span>
           <span className="truncate">{name}</span>

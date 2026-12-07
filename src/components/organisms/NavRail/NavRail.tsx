@@ -20,10 +20,9 @@ export type NavRailProps = {
 
 type NavRailButtonProps = {
   item: NavRailItem;
-  isFooter: boolean;
 };
 
-function NavRailButton({ item, isFooter }: NavRailButtonProps) {
+function NavRailButton({ item }: NavRailButtonProps) {
   const isActive = item.isActive === true;
 
   return (
@@ -35,15 +34,12 @@ function NavRailButton({ item, isFooter }: NavRailButtonProps) {
       disabled={item.isDisabled}
       onClick={item.onSelect}
       className={cx(
-        "relative flex size-10 items-center justify-center rounded-[9px] border enabled:hover:bg-hover enabled:hover:text-fg disabled:opacity-40",
-        isActive
-          ? "border-line-strong bg-card text-accent-strong"
-          : "border-transparent bg-transparent",
-        !isActive && (isFooter ? "text-dim" : "text-muted"),
+        "relative flex size-11 items-center justify-center rounded-[14px] border-0 bg-transparent enabled:hover:bg-hover enabled:hover:text-fg disabled:opacity-40",
+        isActive ? "text-accent-strong drop-shadow-glow" : "text-dim",
       )}
     >
       {isActive && (
-        <span className="absolute top-1/2 -left-[11px] -mt-[9px] h-[18px] w-0.5 rounded-[1px] bg-accent-strong" />
+        <span className="absolute top-2.5 -left-2.5 h-6 w-[3px] rounded-[2px] bg-accent-strong" />
       )}
       <Icon name={item.icon} size="lg" />
     </button>
@@ -54,18 +50,20 @@ export function NavRail({ label, items, footerItems }: NavRailProps) {
   return (
     <nav
       aria-label={label}
-      className="flex w-16 shrink-0 flex-col items-center gap-[22px] border-r border-line bg-panel pt-4 pb-3.5"
+      className="flex w-16 shrink-0 flex-col items-center gap-2.5 border-r border-line bg-panel py-3.5"
     >
-      <Logo size={28} />
+      <span className="flex h-10 items-center">
+        <Logo size={26} />
+      </span>
       <div className="flex flex-col items-center gap-1.5">
         {items.map((item) => (
-          <NavRailButton key={item.id} item={item} isFooter={false} />
+          <NavRailButton key={item.id} item={item} />
         ))}
       </div>
       <div className="flex-1" />
       <div className="flex flex-col items-center gap-1.5">
         {footerItems.map((item) => (
-          <NavRailButton key={item.id} item={item} isFooter />
+          <NavRailButton key={item.id} item={item} />
         ))}
       </div>
     </nav>

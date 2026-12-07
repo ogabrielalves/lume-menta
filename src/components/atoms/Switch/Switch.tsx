@@ -17,14 +17,14 @@ export function Switch({ isOn, onToggle, labelledBy, isDisabled = false }: Switc
       disabled={isDisabled}
       onClick={onToggle}
       className={cx(
-        "flex h-[22px] w-[38px] shrink-0 items-center rounded-full border-0 p-[3px] disabled:cursor-not-allowed disabled:opacity-50",
-        isOn ? "bg-accent" : "bg-line-strong",
+        "flex h-[26px] w-[46px] shrink-0 items-center rounded-full border p-[3px] disabled:cursor-not-allowed disabled:opacity-50",
+        isOn ? "border-accent bg-accent" : "border-line-strong bg-chip",
       )}
     >
       <span
         className={cx(
-          "size-4 rounded-full transition-transform duration-200",
-          isOn ? "translate-x-4 bg-accent-ink" : "translate-x-0 bg-muted",
+          "size-[18px] rounded-full transition-transform duration-200",
+          isOn ? "translate-x-5 bg-accent-ink" : "translate-x-0 bg-dim",
         )}
       />
     </button>

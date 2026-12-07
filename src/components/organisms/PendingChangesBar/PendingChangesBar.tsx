@@ -36,7 +36,7 @@ export function PendingChangesBar({
         <div
           role="dialog"
           aria-label={t("pendingChanges.sqlLabel")}
-          className="absolute right-5 bottom-16 z-20 flex w-[min(36rem,calc(100%-2.5rem))] animate-pop flex-col rounded-[10px] border border-line-strong bg-raised shadow-menu"
+          className="absolute right-5 bottom-16 z-20 flex w-[min(36rem,calc(100%-2.5rem))] animate-pop flex-col rounded-2xl border border-line-strong bg-raised shadow-menu"
         >
           <div className="flex items-center gap-3 border-b border-line py-2 pr-2 pl-4">
             <span className="flex flex-1 items-center gap-1.5 text-3xs font-semibold tracking-caps text-muted uppercase">
@@ -55,7 +55,7 @@ export function PendingChangesBar({
         </div>
       )}
 
-      <span className="flex h-9 items-center gap-2 rounded-[7px] bg-warn-soft px-3 text-[13px] font-semibold text-warn-ink">
+      <span className="flex h-[38px] items-center gap-2 rounded-xl bg-warn-soft px-3 text-[13px] font-semibold text-warn-ink">
         <Icon name="warning" />
         {countLabel}
       </span>
@@ -63,7 +63,7 @@ export function PendingChangesBar({
         <Icon name="refresh" size="sm" />
         {t("pendingChanges.discard")}
       </Button>
-      <div className="flex h-9 items-stretch overflow-hidden rounded-[7px] bg-accent text-accent-ink">
+      <div className="flex h-[38px] items-stretch overflow-hidden rounded-xl bg-accent text-accent-ink shadow-glow">
         <button
           type="button"
           onClick={onApply}

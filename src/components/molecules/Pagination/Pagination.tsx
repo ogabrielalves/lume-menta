@@ -38,7 +38,7 @@ export function Pagination({
       </Button>
       <span
         aria-live="polite"
-        className="flex h-9 items-center gap-1.5 rounded-[7px] border border-line-strong bg-field px-3 font-mono text-xs text-muted"
+        className="flex h-[38px] items-center gap-1.5 rounded-xl border border-line-strong bg-field px-3 font-mono text-xs text-muted"
       >
         {t("pagination.page")} <strong className="font-semibold text-fg">{page}</strong>
         {hasTotal && (

@@ -5,7 +5,7 @@ mod schema;
 
 #[cfg(test)]
 pub use change::KeyValue;
-pub use change::{RowChange, RowKey};
+pub use change::{RowChange, RowInsert, RowKey};
 pub use connection::{
     ConnectedSession, ConnectionParams, ConnectionSecrets, SavedConnection, SshAuthMethod,
     SshSettings,

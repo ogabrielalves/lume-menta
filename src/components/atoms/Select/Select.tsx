@@ -29,7 +29,7 @@ export function Select({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         className={cx(
-          "h-[38px] w-full min-w-32 appearance-none rounded-[7px] border border-line-strong py-0 pr-9 pl-3 text-[13px] text-fg hover:border-line-hover",
+          "h-10 w-full min-w-32 appearance-none rounded-xl border border-line-strong py-0 pr-9 pl-3.5 text-[13.5px] text-fg hover:border-line-hover",
           variant === "surface" ? "bg-card" : "bg-field",
           isMono && "font-mono",
         )}
