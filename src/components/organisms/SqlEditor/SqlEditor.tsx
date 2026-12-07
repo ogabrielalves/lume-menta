@@ -6,23 +6,31 @@ export type SqlEditorProps = {
   value: string;
   onChange: (value: string) => void;
   onRun: () => void;
+  onSave?: () => void;
   onSelectionChange: (selectedText: string) => void;
 };
 
 const MIN_LINE_COUNT = 5;
 const INDENT = "  ";
 
-export function SqlEditor({ value, onChange, onRun, onSelectionChange }: SqlEditorProps) {
+export function SqlEditor({ value, onChange, onRun, onSave, onSelectionChange }: SqlEditorProps) {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const lineCount = Math.max(MIN_LINE_COUNT, value.split("\n").length);
 
   function handleKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     const isRunShortcut = event.key === "Enter" && (event.ctrlKey || event.metaKey);
     const isIndentKey = event.key === "Tab";
+    const isSaveShortcut = event.key.toLowerCase() === "s" && (event.ctrlKey || event.metaKey);
 
     if (isRunShortcut) {
       event.preventDefault();
       onRun();
+      return;
+    }
+
+    if (isSaveShortcut) {
+      event.preventDefault();
+      onSave?.();
       return;
     }
 

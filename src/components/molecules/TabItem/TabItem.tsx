@@ -7,6 +7,7 @@ export type TabItemProps = {
   icon: IconName;
   isActive: boolean;
   isDirty?: boolean;
+  dirtyLabel?: string;
   onSelect: () => void;
   onClose: () => void;
 };
@@ -16,6 +17,7 @@ export function TabItem({
   icon,
   isActive,
   isDirty = false,
+  dirtyLabel = "Alterações não aplicadas",
   onSelect,
   onClose,
 }: TabItemProps) {
@@ -40,7 +42,8 @@ export function TabItem({
         {isDirty && (
           <span
             role="img"
-            aria-label="Alterações não aplicadas"
+            aria-label={dirtyLabel}
+            title={dirtyLabel}
             className="size-1.5 rounded-full bg-warn"
           />
         )}

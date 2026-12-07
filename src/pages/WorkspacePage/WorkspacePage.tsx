@@ -16,11 +16,17 @@ import { AppFrame } from "@/pages/AppFrame";
 import { useNotifications } from "@/hooks/useNotifications";
 import { useWorkspaceTables } from "@/hooks/useWorkspaceTables";
 import * as connectionService from "@/services/connectionService";
+import { useSavedQueryStore } from "@/stores/savedQueryStore";
 import { useNavigationStore } from "@/stores/navigationStore";
 import { useSessionStore } from "@/stores/sessionStore";
 import { useTabStore } from "@/stores/tabStore";
 import { cx } from "@/utils/classNames";
+import type { SavedQuery } from "@/utils/savedQueriesStorage";
+import type { QueryTab } from "@/types/workspace";
 import { QueryView } from "./QueryView";
+import type { ContextMenuEntry } from "@/components/organisms/ContextMenu";
+import { QueryNameModal } from "./QueryNameModal";
+import { SavedQueryListItem } from "./SavedQueryListItem";
 import { TableActionModal } from "./TableActionModal";
 import { TableDataView } from "./TableDataView";
 import { TableDiagramView } from "./TableDiagramView";
@@ -31,6 +37,14 @@ import type { TableMenuAction } from "./tableMenu";
 import { useTableActions } from "./useTableActions";
 
 type MenuState = { table: string; x: number; y: number };
+type SavedMenuState = { query: SavedQuery; x: number; y: number };
+type NameDialog = { kind: "save"; tab: QueryTab } | { kind: "rename"; query: SavedQuery };
+
+const SAVED_QUERY_MENU_ENTRIES: ContextMenuEntry[] = [
+  { id: "rename", label: "Editar nome", icon: "pencil" },
+  "separator",
+  { id: "delete", label: "Apagar", icon: "trash", isDanger: true },
+];
 
 export function WorkspacePage() {
   const session = useSessionStore((state) => state.session);
@@ -44,12 +58,23 @@ export function WorkspacePage() {
     openQuery,
     selectTab,
     closeTab,
+    setQuerySql,
+    markQuerySaved,
+    renameSavedQueryTabs,
     setTableView,
   } = useTabStore();
+  const savedQueries = useSavedQueryStore((state) => state.queries);
+  const saveQuery = useSavedQueryStore((state) => state.save);
+  const removeSavedQuery = useSavedQueryStore((state) => state.remove);
+  const renameSavedQuery = useSavedQueryStore((state) => state.rename);
   const notifications = useNotifications();
   const [filter, setFilter] = useState("");
   const [hiddenTables, setHiddenTables] = useState<Set<string>>(new Set());
   const [menu, setMenu] = useState<MenuState | null>(null);
+  const [isSavedOpen, setIsSavedOpen] = useState(false);
+  const [savedMenu, setSavedMenu] = useState<SavedMenuState | null>(null);
+  const [nameDialog, setNameDialog] = useState<NameDialog | null>(null);
+  const [savedFilter, setSavedFilter] = useState("");
 
   const sessionId = session?.id ?? "";
   const { tables, error, isLoading, reload } = useWorkspaceTables(sessionId);
@@ -63,6 +88,12 @@ export function WorkspacePage() {
       (table) => !hiddenTables.has(table) && table.toLowerCase().includes(query),
     );
   }, [tables, filter, hiddenTables]);
+
+  const visibleSavedQueries = useMemo(() => {
+    const query = savedFilter.trim().toLowerCase();
+
+    return savedQueries.filter((saved) => saved.name.toLowerCase().includes(query));
+  }, [savedQueries, savedFilter]);
 
   const activeTab = tabs.find((tab) => tab.id === activeTabId);
   const currentTable = activeTab?.kind === "table" ? activeTab.table : null;
@@ -89,6 +120,63 @@ export function WorkspacePage() {
     endSession();
     goTo({ name: "connections" });
     await connectionService.closeConnection(sessionToClose).catch(() => undefined);
+  }
+
+  function isQueryUnsaved(tab: QueryTab) {
+    const hasSql = tab.sql.trim().length > 0;
+    const saved = savedQueries.find((query) => query.id === tab.savedQueryId);
+    const isSameAsSaved = saved?.sql === tab.sql;
+
+    return hasSql && !isSameAsSaved;
+  }
+
+  function handleSaveQuery(tab: QueryTab) {
+    const hasSql = tab.sql.trim().length > 0;
+
+    if (!hasSql) return;
+
+    const savedQuery = savedQueries.find((query) => query.id === tab.savedQueryId);
+
+    if (!savedQuery) return setNameDialog({ kind: "save", tab });
+
+    saveQuery(savedQuery.id, savedQuery.name, tab.sql);
+    notifications.success("Consulta salva", savedQuery.name);
+  }
+
+  function handleConfirmName(name: string) {
+    const dialog = nameDialog;
+    setNameDialog(null);
+
+    if (!dialog) return;
+
+    if (dialog.kind === "save") {
+      const savedId = saveQuery(null, name, dialog.tab.sql);
+      markQuerySaved(dialog.tab.id, savedId, name);
+      notifications.success("Consulta salva", name);
+      return;
+    }
+
+    renameSavedQuery(dialog.query.id, name);
+    renameSavedQueryTabs(dialog.query.id, name);
+  }
+
+  function handleOpenSavedMenu(event: MouseEvent, query: SavedQuery) {
+    event.preventDefault();
+    setSavedMenu({ query, x: event.clientX, y: event.clientY });
+  }
+
+  function handleSavedMenuSelect(id: string) {
+    const query = savedMenu?.query;
+    setSavedMenu(null);
+
+    if (!query) return;
+
+    if (id === "rename") setNameDialog({ kind: "rename", query });
+    if (id === "delete") removeSavedQuery(query.id);
+  }
+
+  function handleOpenSavedQuery(saved: SavedQuery) {
+    openQuery(saved.sql, saved.id, saved.name);
   }
 
   function handleOpenMenu(event: MouseEvent, table: string) {
@@ -128,22 +216,24 @@ export function WorkspacePage() {
     ));
   }
 
-  const sidebar = (
+  const sidebarFooter = (
+    <div className="flex h-10 shrink-0 items-center gap-2 border-t border-line px-4">
+      <ColorDot color={connection.color} />
+      <span className="min-w-0 flex-1 truncate font-mono text-2xs text-muted">
+        {connection.name}
+      </span>
+      {connection.isReadOnly && (
+        <Badge variant="warn" isUppercase>
+          Leitura
+        </Badge>
+      )}
+      <span className="size-1.5 rounded-full bg-accent-strong" />
+    </div>
+  );
+
+  const tablesSidebar = (
     <Sidebar
-      footer={
-        <div className="flex h-10 shrink-0 items-center gap-2 border-t border-line px-4">
-          <ColorDot color={connection.color} />
-          <span className="min-w-0 flex-1 truncate font-mono text-2xs text-muted">
-            {connection.name}
-          </span>
-          {connection.isReadOnly && (
-            <Badge variant="warn" isUppercase>
-              Leitura
-            </Badge>
-          )}
-          <span className="size-1.5 rounded-full bg-accent-strong" />
-        </div>
-      }
+      footer={sidebarFooter}
       title={`Tabelas · public`}
       count={tables.length}
       searchLabel="Filtrar tabelas"
@@ -164,6 +254,45 @@ export function WorkspacePage() {
       {renderTableList()}
     </Sidebar>
   );
+
+  const hasSavedQueries = visibleSavedQueries.length > 0;
+  const activeSavedQueryId = activeTab?.kind === "query" ? activeTab.savedQueryId : null;
+
+  const savedQueriesSidebar = (
+    <Sidebar
+      footer={sidebarFooter}
+      title="Consultas salvas"
+      count={savedQueries.length}
+      searchLabel="Filtrar consultas"
+      searchValue={savedFilter}
+      onSearchChange={setSavedFilter}
+      headerAction={
+        <span className="ml-auto">
+          <IconButton icon="plus" label="Nova consulta" tone="muted" onClick={() => openQuery()} />
+        </span>
+      }
+    >
+      {hasSavedQueries ? (
+        visibleSavedQueries.map((saved) => (
+          <SavedQueryListItem
+            key={saved.id}
+            query={saved}
+            isCurrent={saved.id === activeSavedQueryId}
+            onOpen={handleOpenSavedQuery}
+            onOpenMenu={handleOpenSavedMenu}
+          />
+        ))
+      ) : (
+        <p className="px-2.5 py-2 text-sm text-muted">
+          {savedQueries.length === 0
+            ? "Nenhuma consulta salva. Use Ctrl+S em uma consulta."
+            : "Nada encontrado."}
+        </p>
+      )}
+    </Sidebar>
+  );
+
+  const sidebar = isSavedOpen ? savedQueriesSidebar : tablesSidebar;
 
   const crumbs = [connection.name, activeTab ? "public" : "Tabelas"];
   const activeLabel = activeTab?.kind === "table" ? activeTab.table : activeTab?.title;
@@ -199,6 +328,7 @@ export function WorkspacePage() {
     home: () => void handleExit(),
     tables: firstTableTab ? handleShowTables : undefined,
     queries: handleShowQueries,
+    saved: () => setIsSavedOpen(!isSavedOpen),
     structure: activeTableTab ? () => setTableView(activeTableTab.id, "structure") : undefined,
     diagram: activeTableTab ? () => setTableView(activeTableTab.id, "diagram") : undefined,
   };
@@ -207,6 +337,7 @@ export function WorkspacePage() {
     <AppFrame
       crumbs={crumbs}
       activeNav={activeNav}
+      highlightedNavs={isSavedOpen ? ["saved"] : []}
       onNavigate={onNavigate}
       topBarActions={
         <>
@@ -228,7 +359,10 @@ export function WorkspacePage() {
                 title={tab.kind === "table" ? tab.table : tab.title}
                 icon={tab.kind === "table" ? "table" : "code"}
                 isActive={tab.id === activeTabId}
-                isDirty={tab.kind === "table" && dirtyTables.includes(tab.table)}
+                isDirty={
+                  tab.kind === "table" ? dirtyTables.includes(tab.table) : isQueryUnsaved(tab)
+                }
+                dirtyLabel={tab.kind === "query" ? "Alterações não salvas · Ctrl+S" : undefined}
                 onSelect={() => selectTab(tab.id)}
                 onClose={() => closeTab(tab.id)}
               />
@@ -257,7 +391,9 @@ export function WorkspacePage() {
                   <QueryView
                     sessionId={sessionId}
                     connectionLabel={connectionLabel}
-                    initialSql={tab.initialSql}
+                    initialSql={tab.sql}
+                    onSqlChange={(sql) => setQuerySql(tab.id, sql)}
+                    onSave={() => handleSaveQuery(tab)}
                   />
                 </div>
               );
@@ -289,6 +425,29 @@ export function WorkspacePage() {
               </div>
             );
           })}
+
+          {savedMenu && (
+            <ContextMenu
+              title={savedMenu.query.name}
+              x={savedMenu.x}
+              y={savedMenu.y}
+              entries={SAVED_QUERY_MENU_ENTRIES}
+              onSelect={handleSavedMenuSelect}
+              onClose={() => setSavedMenu(null)}
+            />
+          )}
+
+          {nameDialog && (
+            <QueryNameModal
+              title={nameDialog.kind === "save" ? "Salvar consulta" : "Editar nome"}
+              confirmLabel={nameDialog.kind === "save" ? "Salvar" : "Renomear"}
+              initialName={
+                nameDialog.kind === "save" ? nameDialog.tab.title : nameDialog.query.name
+              }
+              onConfirm={handleConfirmName}
+              onCancel={() => setNameDialog(null)}
+            />
+          )}
 
           {menu && (
             <ContextMenu

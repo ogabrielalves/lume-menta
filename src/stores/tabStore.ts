@@ -1,26 +1,32 @@
 import { create } from "zustand";
+import { readQueries, writeQueries } from "@/utils/queryTabsStorage";
 import type { TableView, WorkspaceTab } from "@/types/workspace";
 
 type TabState = {
   tabs: WorkspaceTab[];
   activeTabId: string | null;
   queryCounter: number;
+  connectionId: string | null;
   dirtyTables: string[];
   openTable: (table: string, view?: TableView) => void;
-  openQuery: (sql?: string) => void;
+  openQuery: (sql?: string, savedQueryId?: string | null, title?: string) => void;
+  markQuerySaved: (id: string, savedQueryId: string, title?: string) => void;
+  renameSavedQueryTabs: (savedQueryId: string, title: string) => void;
+  setQuerySql: (id: string, sql: string) => void;
   selectTab: (id: string) => void;
   closeTab: (id: string) => void;
   setTableView: (id: string, view: TableView) => void;
   renameTable: (from: string, to: string) => void;
   removeTable: (table: string) => void;
   setTableDirty: (table: string, isDirty: boolean) => void;
-  reset: () => void;
+  restoreQueries: (connectionId: string) => void;
 };
 
 export const useTabStore = create<TabState>()((set, get) => ({
   tabs: [],
   activeTabId: null,
   queryCounter: 0,
+  connectionId: null,
   dirtyTables: [],
 
   openTable: (table, view = "data") => {
@@ -39,16 +45,50 @@ export const useTabStore = create<TabState>()((set, get) => ({
     set({ tabs: [...tabs, created], activeTabId: created.id });
   },
 
-  openQuery: (sql = "") => {
+  openQuery: (sql = "", savedQueryId = null, title) => {
+    const { tabs } = get();
+    const alreadyOpen = savedQueryId
+      ? tabs.find((tab) => tab.kind === "query" && tab.savedQueryId === savedQueryId)
+      : undefined;
+
+    if (alreadyOpen) {
+      set({ activeTabId: alreadyOpen.id });
+      return;
+    }
+
     const queryCounter = get().queryCounter + 1;
     const created: WorkspaceTab = {
       id: crypto.randomUUID(),
       kind: "query",
-      title: `Query #${queryCounter}`,
-      initialSql: sql,
+      title: title ?? `Query #${queryCounter}`,
+      sql,
+      savedQueryId,
     };
     set({ tabs: [...get().tabs, created], activeTabId: created.id, queryCounter });
   },
+
+  setQuerySql: (id, sql) =>
+    set({
+      tabs: get().tabs.map((tab) =>
+        tab.id === id && tab.kind === "query" ? { ...tab, sql } : tab,
+      ),
+    }),
+
+  markQuerySaved: (id, savedQueryId, title) =>
+    set({
+      tabs: get().tabs.map((tab) =>
+        tab.id === id && tab.kind === "query"
+          ? { ...tab, savedQueryId, title: title ?? tab.title }
+          : tab,
+      ),
+    }),
+
+  renameSavedQueryTabs: (savedQueryId, title) =>
+    set({
+      tabs: get().tabs.map((tab) =>
+        tab.kind === "query" && tab.savedQueryId === savedQueryId ? { ...tab, title } : tab,
+      ),
+    }),
 
   selectTab: (id) => set({ activeTabId: id }),
 
@@ -98,5 +138,27 @@ export const useTabStore = create<TabState>()((set, get) => ({
     });
   },
 
-  reset: () => set({ tabs: [], activeTabId: null, queryCounter: 0, dirtyTables: [] }),
+  restoreQueries: (connectionId) => {
+    const { tabs, activeTabId, queryCounter } = readQueries(connectionId);
+
+    set({ tabs, activeTabId, queryCounter, connectionId, dirtyTables: [] });
+  },
 }));
+
+useTabStore.subscribe((state, previous) => {
+  const { connectionId, tabs, activeTabId, queryCounter } = state;
+  const hasChanged =
+    tabs !== previous.tabs ||
+    activeTabId !== previous.activeTabId ||
+    queryCounter !== previous.queryCounter;
+  const isSameConnection = connectionId === previous.connectionId;
+  const shouldSave = connectionId !== null && hasChanged && isSameConnection;
+
+  if (!shouldSave) return;
+
+  writeQueries(connectionId, {
+    tabs: tabs.filter((tab) => tab.kind === "query"),
+    activeTabId,
+    queryCounter,
+  });
+});

@@ -11,7 +11,8 @@ export type QueryTab = {
   id: string;
   kind: "query";
   title: string;
-  initialSql: string;
+  sql: string;
+  savedQueryId: string | null;
 };
 
 export type WorkspaceTab = TableTab | QueryTab;

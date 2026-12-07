@@ -36,6 +36,8 @@ type QueryViewProps = {
   sessionId: string;
   connectionLabel: string;
   initialSql: string;
+  onSqlChange: (sql: string) => void;
+  onSave: () => void;
 };
 
 const RESULT_TABLE_NAME = "tabela";
@@ -52,14 +54,20 @@ const COMMIT_OPTIONS = [
   { value: "manual", label: "Manual", isDisabled: true, hint: "Em breve" },
 ];
 
-export function QueryView({ sessionId, connectionLabel, initialSql }: QueryViewProps) {
+export function QueryView({
+  sessionId,
+  connectionLabel,
+  initialSql,
+  onSqlChange,
+  onSave,
+}: QueryViewProps) {
   const { result, error, isRunning, run, cancel } = useQueryRunner(sessionId, connectionLabel);
   const notifications = useNotifications();
   const copyToClipboard = useCopyToClipboard();
   const [sql, setSql] = useState(initialSql);
   const [selectedSql, setSelectedSql] = useState("");
   const [selection, setSelection] = useState<TableSelection | null>(null);
-  const [isJsonOpen, setIsJsonOpen] = useState(true);
+  const [isJsonOpen, setIsJsonOpen] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
 
   const sqlToRun = selectedSql.trim() ? selectedSql : sql;
@@ -109,6 +117,11 @@ export function QueryView({ sessionId, connectionLabel, initialSql }: QueryViewP
     if (id === "copyText") {
       void copyToClipboard(toPlainText(slice.rows), `${selectionLabel} como texto.`);
     }
+  }
+
+  function handleSqlChange(next: string) {
+    setSql(next);
+    onSqlChange(next);
   }
 
   function handleRun() {
@@ -214,8 +227,9 @@ export function QueryView({ sessionId, connectionLabel, initialSql }: QueryViewP
 
       <SqlEditor
         value={sql}
-        onChange={setSql}
+        onChange={handleSqlChange}
         onRun={handleRun}
+        onSave={onSave}
         onSelectionChange={setSelectedSql}
       />
 

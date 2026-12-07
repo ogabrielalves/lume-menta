@@ -18,7 +18,7 @@ export function Input({ variant = "default", isMono = false, ...rest }: InputPro
     <input
       {...rest}
       className={cx(
-        "h-[38px] w-full min-w-0 rounded-[7px] border border-line-strong px-3 text-[13px] text-fg hover:border-line-hover focus:border-accent-strong disabled:opacity-45",
+        "h-[38px] w-full min-w-0 rounded-[7px] border border-line-strong px-3 text-[13px] text-fg hover:border-line-hover focus:border-accent-strong focus:outline-none disabled:opacity-45",
         VARIANT_CLASSES[variant],
         isMono && "font-mono",
       )}
