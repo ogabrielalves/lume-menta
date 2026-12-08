@@ -4,8 +4,8 @@ mod query;
 mod schema;
 
 #[cfg(test)]
-pub use change::{ColumnValue, KeyValue};
-pub use change::{RowChange, RowInsert, RowKey};
+pub use change::ColumnValue;
+pub use change::{KeyValue, RowChange, RowInsert, RowKey};
 pub use connection::{
     CassandraSettings, ConnectedSession, ConnectionParams, ConnectionSecrets, Consistency,
     SavedConnection, SshAuthMethod, SshSettings,

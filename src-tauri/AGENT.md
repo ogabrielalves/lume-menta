@@ -30,10 +30,12 @@ src/
 ├── commands/        # handlers do Tauri, camada fina
 ├── services/        # regra de negócio
 ├── drivers/
-│   ├── mod.rs       # trait DatabaseDriver
-│   ├── postgres.rs
-│   ├── mysql.rs
-│   └── sqlite.rs
+│   ├── mod.rs       # trait DatabaseDriver e escolha do driver
+│   ├── common.rs    # o que todos os bancos usam (aspas, listas, chave primária)
+│   ├── relational/  # o que os bancos SQL via sqlx dividem
+│   ├── postgres/
+│   ├── mysql/
+│   └── cassandra/
 ├── models/          # structs compartilhadas
 ├── state.rs
 └── error.rs
@@ -59,7 +61,19 @@ pub trait DatabaseDriver: Send + Sync {
 }
 ```
 
-Para adicionar um banco novo, basta criar um arquivo em `drivers/` e implementar a trait.
+Cada banco é uma pasta em `drivers/`, sempre com os mesmos arquivos:
+
+- `mod.rs`: a struct do driver e o `impl DatabaseDriver`, que só repassa para os outros arquivos.
+- `connection.rs`: abrir a conexão.
+- `query.rs`: executar SQL livre e converter os valores.
+- `table_data.rs`: ler e contar linhas da tabela, com filtro, ordem e paginação.
+- `metadata.rs`: objetos, estrutura, DDL e diagrama.
+- `mutations.rs`: inserir, atualizar e excluir linhas.
+- `integration_tests.rs`: testes contra um servidor real.
+
+Arquivos a mais só quando o banco precisar (o Cassandra tem `tls.rs`, `errors.rs`, `results.rs` e `values.rs`).
+
+Para adicionar um banco novo, crie a pasta, implemente a trait e reaproveite `common.rs` e, se for SQL via sqlx, `relational/`. Código comum recebe por parâmetro o que muda entre bancos (o caractere de aspas, os prefixos de tipo texto), sem traits novas.
 
 ## Commands
 
