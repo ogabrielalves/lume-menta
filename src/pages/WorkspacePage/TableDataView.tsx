@@ -49,6 +49,7 @@ import {
   toRowChanges,
   toRowInserts,
   toRowKeys,
+  toPasteCells,
 } from "@/utils/tableChanges";
 import { isCassandra } from "@/utils/sql";
 import type { PendingEdits, PendingValue } from "@/utils/tableChanges";
@@ -369,6 +370,31 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
     setEdits(next);
   }
 
+  function handlePasteValues(text: string) {
+    const hasText = text.length > 0;
+
+    if (!bounds || !hasText) return;
+
+    const next = new Map(edits);
+    const targets = toPasteCells(text, bounds, displayRows.length, columns.length).filter(
+      (cell) => cell.rowIndex >= rows.length || editableColumns.has(columns[cell.columnIndex].name),
+    );
+    const hasNoTargets = targets.length === 0;
+
+    if (hasNoTargets) {
+      notifications.warning(t("values.pasteFailed"), t("values.notEditable"));
+      return;
+    }
+
+    targets.forEach((cell) => {
+      const columnName = columns[cell.columnIndex].name;
+      const shouldBeNull = cell.value === "" && nullableColumns.has(columnName);
+
+      setPendingValue(next, cell.rowIndex, columnName, shouldBeNull ? null : cell.value);
+    });
+    setEdits(next);
+  }
+
   function selectRow(rowIndex: number) {
     setSelection({
       mode: "rows",
@@ -534,6 +560,18 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
     }
   }
 
+  function handleCopyValues() {
+    if (!bounds) return;
+
+    const slice = sliceSelection(columns, displayRows, bounds);
+    const isSingleValue = slice.rows.length === 1 && slice.columns.length === 1;
+
+    void copyToClipboard(
+      toPlainText(slice.rows),
+      t(isSingleValue ? "values.copiedOne" : "values.copiedOther"),
+    );
+  }
+
   function handleCopyJson() {
     if (!jsonData) return;
 
@@ -577,6 +615,8 @@ export function TableDataView({ sessionId, table }: TableDataViewProps) {
         selection={selection}
         onSelectionChange={setSelection}
         onOpenMenu={(x, y) => setMenu({ x, y })}
+        onCopy={handleCopyValues}
+        onPaste={handlePasteValues}
         editableColumns={editableColumns}
         pendingValues={edits}
         onEditCell={handleEditCell}

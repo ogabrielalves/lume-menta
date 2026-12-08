@@ -1,6 +1,6 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { useEffect, useRef, useState } from "react";
-import type { CSSProperties, KeyboardEvent, MouseEvent } from "react";
+import type { ClipboardEvent, CSSProperties, KeyboardEvent, MouseEvent } from "react";
 import type { Column } from "@/types/generated/Column";
 import type { TableSort } from "@/types/generated/TableSort";
 import type { JsonValue } from "@/types/generated/serde_json/JsonValue";
@@ -22,6 +22,8 @@ export type DataTableProps = {
   selection: TableSelection | null;
   onSelectionChange: (selection: TableSelection) => void;
   onOpenMenu?: (x: number, y: number) => void;
+  onCopy: () => void;
+  onPaste?: (text: string) => void;
   editableColumns?: ReadonlySet<string>;
   pendingValues?: PendingEdits;
   newRowStart?: number;
@@ -164,6 +166,8 @@ export function DataTable({
   selection,
   onSelectionChange,
   onOpenMenu,
+  onCopy,
+  onPaste,
   editableColumns = EMPTY_COLUMNS,
   pendingValues = EMPTY_VALUES,
   newRowStart = rows.length,
@@ -329,8 +333,36 @@ export function DataTable({
     }
   }
 
+  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const hasModifier = event.ctrlKey || event.metaKey;
+    const isCopyShortcut = hasModifier && event.key.toLowerCase() === "c";
+    const isEditingInput = event.target instanceof HTMLInputElement;
+    const shouldCopy = isCopyShortcut && !isEditingInput && selection !== null;
+
+    if (!shouldCopy) return;
+
+    event.preventDefault();
+    onCopy();
+  }
+
+  function handlePaste(event: ClipboardEvent<HTMLDivElement>) {
+    const isEditingInput = event.target instanceof HTMLInputElement;
+    const shouldPaste = !isEditingInput && selection !== null && onPaste !== undefined;
+
+    if (!shouldPaste) return;
+
+    event.preventDefault();
+    onPaste(event.clipboardData.getData("text/plain"));
+  }
+
   return (
-    <div ref={scrollRef} className="h-full overflow-auto rounded-[inherit]">
+    <div
+      ref={scrollRef}
+      tabIndex={0}
+      onKeyDown={handleKeyDown}
+      onPaste={handlePaste}
+      className="h-full overflow-auto rounded-[inherit]"
+    >
       <div role="table" aria-rowcount={rows.length + 1} style={{ minWidth }}>
         <div
           role="row"

@@ -1,3 +1,4 @@
+import type { SelectionBounds } from "./selection";
 import { toCqlLiteral } from "./cql";
 import { isCassandra, isMysql, quoteIdentifier } from "./sql";
 import type { Column } from "@/types/generated/Column";
@@ -212,4 +213,40 @@ export function getEditedRowIndexes(edits: PendingEdits): Set<number> {
 
 export function countEditedRows(edits: PendingEdits): number {
   return getEditedRowIndexes(edits).size;
+}
+
+export type PasteCell = { rowIndex: number; columnIndex: number; value: string };
+
+export function toPasteCells(
+  text: string,
+  bounds: SelectionBounds,
+  rowCount: number,
+  columnCount: number,
+): PasteCell[] {
+  const grid = text
+    .replace(/\r?\n$/, "")
+    .split(/\r?\n/)
+    .map((line) => line.split("\t"));
+  const isSingleValue = grid.length === 1 && grid[0].length === 1;
+
+  if (isSingleValue) {
+    const height = bounds.rowEnd - bounds.rowStart + 1;
+    const width = bounds.columnEnd - bounds.columnStart + 1;
+
+    return Array.from({ length: height * width }, (_, index) => ({
+      rowIndex: bounds.rowStart + Math.floor(index / width),
+      columnIndex: bounds.columnStart + (index % width),
+      value: grid[0][0],
+    }));
+  }
+
+  return grid.flatMap((line, rowOffset) =>
+    line
+      .map((value, columnOffset) => ({
+        rowIndex: bounds.rowStart + rowOffset,
+        columnIndex: bounds.columnStart + columnOffset,
+        value,
+      }))
+      .filter((cell) => cell.rowIndex < rowCount && cell.columnIndex < columnCount),
+  );
 }

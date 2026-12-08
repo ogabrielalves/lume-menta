@@ -1,3 +1,4 @@
+import { toPasteCells } from "./tableChanges";
 import { describe, expect, it } from "vitest";
 import type { Column } from "@/types/generated/Column";
 import {
@@ -119,6 +120,24 @@ describe("tableChanges", () => {
     expect([...removeRowEdits(edits, [3]).entries()]).toEqual([
       [editKey(2, "owner_name"), "x"],
       [editKey(3, "owner_name"), "z"],
+    ]);
+  });
+});
+
+describe("toPasteCells", () => {
+  const bounds = { rowStart: 1, rowEnd: 2, columnStart: 0, columnEnd: 0 };
+
+  it("fills every selected cell with a single value", () => {
+    expect(toPasteCells("a\n", bounds, 5, 2)).toEqual([
+      { rowIndex: 1, columnIndex: 0, value: "a" },
+      { rowIndex: 2, columnIndex: 0, value: "a" },
+    ]);
+  });
+
+  it("spreads a block from the first selected cell and clips it to the table", () => {
+    expect(toPasteCells("a\tb\tc\r\nd\te\tf", bounds, 2, 2)).toEqual([
+      { rowIndex: 1, columnIndex: 0, value: "a" },
+      { rowIndex: 1, columnIndex: 1, value: "b" },
     ]);
   });
 });

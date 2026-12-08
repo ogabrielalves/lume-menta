@@ -171,6 +171,18 @@ export function QueryView({
     void run(sqlToRun);
   }
 
+  function handleCopyValues() {
+    if (!result || !bounds) return;
+
+    const slice = sliceSelection(result.columns, result.rows, bounds);
+    const isSingleValue = slice.rows.length === 1 && slice.columns.length === 1;
+
+    void copyToClipboard(
+      toPlainText(slice.rows),
+      t(isSingleValue ? "values.copiedOne" : "values.copiedOther"),
+    );
+  }
+
   function handleCopyJson() {
     if (!jsonData) return;
 
@@ -236,6 +248,7 @@ export function QueryView({
         selection={selection}
         onSelectionChange={setSelection}
         onOpenMenu={(x, y) => setMenu({ x, y })}
+        onCopy={handleCopyValues}
       />
     );
   }
