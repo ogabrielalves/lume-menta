@@ -17,11 +17,12 @@ export const en: Record<MessageKey, string> = {
   "theme.toDark": "Switch to dark theme",
   "importUrl.title": "Import from URL",
   "importUrl.label": "Connection string",
-  "importUrl.placeholder": "postgres://, mysql:// or cassandra://user:password@host/database",
+  "importUrl.placeholder":
+    "postgres://, mysql://, mongodb:// or cassandra://user:password@host/database",
   "importUrl.invalid": "Invalid URL.",
   "connectionUrl.invalid": "Invalid URL. Example: postgres://user:password@host:5432/database",
   "connectionUrl.unsupported":
-    "The URL must start with postgres://, postgresql://, mysql:// or cassandra://",
+    "The URL must start with postgres://, postgresql://, mysql://, mongodb:// or cassandra://",
   "queryName.label": "Query name",
   "tableAction.renameTitle": "Rename table",
   "tableAction.truncateTitle": "Truncate table?",

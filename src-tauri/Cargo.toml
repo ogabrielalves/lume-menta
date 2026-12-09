@@ -18,8 +18,9 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "sync", "time", "net"] }
 tokio-util = "0.7"
-sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-native-roots", "postgres", "mysql", "json", "uuid", "chrono", "rust_decimal"] }
+sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-native-roots", "postgres", "mysql", "sqlite", "json", "uuid", "chrono", "rust_decimal"] }
 futures-util = "0.3"
+mongodb = "3"
 async-trait = "0.1"
 thiserror = "2"
 ts-rs = { version = "10", features = ["serde-json-impl"] }

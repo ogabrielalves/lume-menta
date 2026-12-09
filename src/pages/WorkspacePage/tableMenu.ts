@@ -1,6 +1,6 @@
 import type { ContextMenuEntry } from "@/components/organisms/ContextMenu";
 import type { Translate } from "@/utils/translate";
-import { isCassandra } from "@/utils/sql";
+import { isCassandra, isMongo } from "@/utils/sql";
 
 export type TableMenuAction =
   | "data"
@@ -31,7 +31,8 @@ export function buildViewMenuEntries(t: Translate): ContextMenuEntry[] {
 }
 
 export function buildTableMenuEntries(t: Translate, engine: string): ContextMenuEntry[] {
-  const schemaEntries: ContextMenuEntry[] = isCassandra(engine)
+  const hasSchemaActions = !isCassandra(engine) && !isMongo(engine);
+  const schemaEntries: ContextMenuEntry[] = !hasSchemaActions
     ? []
     : [
         "separator",

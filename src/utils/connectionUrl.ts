@@ -9,6 +9,7 @@ const ENGINE_BY_PROTOCOL: Record<string, DatabaseEngine> = {
   "postgresql:": "postgresql",
   "mysql:": "mysql",
   "cassandra:": "cassandra",
+  "mongodb:": "mongodb",
 };
 
 const SECURE_MODES = ["require", "required", "verify-ca", "verify-full", "verify-identity"];

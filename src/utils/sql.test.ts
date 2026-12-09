@@ -1,11 +1,14 @@
 import { describe, expect, it } from "vitest";
 import {
+  dropTableSql,
   duplicateTableSql,
   formatSql,
   functionDefinitionSql,
   getDefaultSchema,
   quoteIdentifier,
+  selectTopSql,
   tokenizeSql,
+  truncateTableSql,
   triggerDefinitionSql,
   viewDefinitionSql,
 } from "./sql";
@@ -148,5 +151,46 @@ describe("tokenizeSql", () => {
         .map((token) => token.text)
         .join(""),
     ).toBe(sql);
+  });
+});
+
+describe("sqlite dialect", () => {
+  it("always uses the main schema", () => {
+    expect(getDefaultSchema("sqlite", "/data/app.db")).toBe("main");
+  });
+
+  it("empties tables with DELETE and duplicates with CREATE AS SELECT", () => {
+    expect(truncateTableSql("main", "users", "sqlite")).toBe('DELETE FROM "main"."users"');
+    expect(duplicateTableSql("main", "users", "users_copia", "sqlite")).toEqual([
+      'CREATE TABLE "main"."users_copia" AS SELECT * FROM "main"."users"',
+    ]);
+  });
+
+  it("reads trigger and view definitions from sqlite_master", () => {
+    expect(triggerDefinitionSql("main", "audit", "sqlite")).toContain("sqlite_master");
+    expect(viewDefinitionSql("main", "v", "sqlite")).toContain("type = 'view'");
+  });
+});
+
+describe("mongodb dialect", () => {
+  it("uses the connected database as the schema", () => {
+    expect(getDefaultSchema("mongodb", "shop")).toBe("shop");
+  });
+
+  it("builds shell commands for collection actions", () => {
+    expect(selectTopSql("shop", "users", "mongodb")).toBe(
+      'db.getCollection("users").find({}).limit(100)',
+    );
+    expect(truncateTableSql("shop", "users", "mongodb")).toBe(
+      'db.getCollection("users").deleteMany({})',
+    );
+    expect(dropTableSql("shop", "users", "mongodb")).toBe('{"drop":"users"}');
+  });
+
+  it("keeps the SQL statements for relational engines", () => {
+    expect(selectTopSql("public", "users", "postgresql")).toBe(
+      'SELECT *\nFROM "public"."users"\nLIMIT 100;',
+    );
+    expect(dropTableSql("shop", "users", "mysql")).toBe("DROP TABLE `shop`.`users`");
   });
 });

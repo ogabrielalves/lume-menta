@@ -81,6 +81,12 @@ impl From<sqlx::Error> for AppError {
     }
 }
 
+impl From<mongodb::error::Error> for AppError {
+    fn from(error: mongodb::error::Error) -> Self {
+        AppError::Query(error.to_string())
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

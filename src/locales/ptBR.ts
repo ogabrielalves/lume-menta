@@ -15,11 +15,12 @@ export const ptBR = {
   "theme.toDark": "Mudar para tema escuro",
   "importUrl.title": "Importar de URL",
   "importUrl.label": "String de conexão",
-  "importUrl.placeholder": "postgres://, mysql:// ou cassandra://usuario:senha@host/banco",
+  "importUrl.placeholder":
+    "postgres://, mysql://, mongodb:// ou cassandra://usuario:senha@host/banco",
   "importUrl.invalid": "URL inválida.",
   "connectionUrl.invalid": "URL inválida. Exemplo: postgres://usuario:senha@host:5432/banco",
   "connectionUrl.unsupported":
-    "A URL precisa começar com postgres://, postgresql://, mysql:// ou cassandra://",
+    "A URL precisa começar com postgres://, postgresql://, mysql://, mongodb:// ou cassandra://",
   "queryName.label": "Nome da consulta",
   "tableAction.renameTitle": "Renomear tabela",
   "tableAction.truncateTitle": "Truncar tabela?",

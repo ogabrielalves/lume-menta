@@ -45,7 +45,9 @@ async fn establish(
 ) -> Result<(Arc<dyn DatabaseDriver>, Option<SshTunnel>), AppError> {
     drivers::ensure_supported(&params.engine)?;
 
-    if !params.ssh.is_enabled {
+    let should_tunnel = params.ssh.is_enabled && !drivers::is_file_based(&params.engine);
+
+    if !should_tunnel {
         let driver = drivers::connect(&params).await?;
 
         return Ok((driver, None));

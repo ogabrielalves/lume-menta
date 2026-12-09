@@ -1,4 +1,4 @@
-import { formatDialect, mysql, postgresql } from "sql-formatter";
+import { formatDialect, mysql, postgresql, sqlite } from "sql-formatter";
 import { DEFAULT_SCHEMA } from "./constants";
 
 export type SqlTokenKind = "plain" | "keyword" | "function" | "string" | "number" | "comment";
@@ -19,9 +19,20 @@ const TOKEN_PATTERN =
 
 const MYSQL_ENGINE = "mysql";
 const CASSANDRA_ENGINE = "cassandra";
+const SQLITE_ENGINE = "sqlite";
+const MONGODB_ENGINE = "mongodb";
+const SQLITE_SCHEMA = "main";
 
 export function isMysql(engine: string): boolean {
   return engine === MYSQL_ENGINE;
+}
+
+export function isSqlite(engine: string): boolean {
+  return engine === SQLITE_ENGINE;
+}
+
+export function isMongo(engine: string): boolean {
+  return engine === MONGODB_ENGINE;
 }
 
 export function isCassandra(engine: string): boolean {
@@ -33,9 +44,48 @@ export function isSqlKeyword(word: string): boolean {
 }
 
 export function getDefaultSchema(engine: string, database: string): string {
-  const isSchemaTheDatabase = isMysql(engine) || isCassandra(engine);
+  if (isSqlite(engine)) return SQLITE_SCHEMA;
+
+  const isSchemaTheDatabase = isMysql(engine) || isCassandra(engine) || isMongo(engine);
 
   return isSchemaTheDatabase ? database : DEFAULT_SCHEMA;
+}
+
+function mongoCollection(table: string): string {
+  return `db.getCollection(${JSON.stringify(table)})`;
+}
+
+function qualifiedTable(schema: string, table: string, engine: string): string {
+  return `${quoteIdentifier(schema, engine)}.${quoteIdentifier(table, engine)}`;
+}
+
+export function selectTopSql(schema: string, table: string, engine: string): string {
+  if (isMongo(engine)) return `${mongoCollection(table)}.find({}).limit(100)`;
+
+  return `SELECT *\nFROM ${qualifiedTable(schema, table, engine)}\nLIMIT 100;`;
+}
+
+export function renameTableSql(
+  schema: string,
+  table: string,
+  newName: string,
+  engine: string,
+): string {
+  return `ALTER TABLE ${qualifiedTable(schema, table, engine)} RENAME TO ${quoteIdentifier(newName, engine)}`;
+}
+
+export function truncateTableSql(schema: string, table: string, engine: string): string {
+  if (isMongo(engine)) return `${mongoCollection(table)}.deleteMany({})`;
+
+  const name = qualifiedTable(schema, table, engine);
+
+  return isSqlite(engine) ? `DELETE FROM ${name}` : `TRUNCATE TABLE ${name}`;
+}
+
+export function dropTableSql(schema: string, table: string, engine: string): string {
+  if (isMongo(engine)) return JSON.stringify({ drop: table });
+
+  return `DROP TABLE ${qualifiedTable(schema, table, engine)}`;
 }
 
 export function quoteIdentifier(identifier: string, engine = "postgresql"): string {
@@ -54,8 +104,10 @@ export function duplicateTableSql(
   copyName: string,
   engine: string,
 ): string[] {
-  const source = `${quoteIdentifier(schema, engine)}.${quoteIdentifier(table, engine)}`;
-  const copy = `${quoteIdentifier(schema, engine)}.${quoteIdentifier(copyName, engine)}`;
+  const source = qualifiedTable(schema, table, engine);
+  const copy = qualifiedTable(schema, copyName, engine);
+
+  if (isSqlite(engine)) return [`CREATE TABLE ${copy} AS SELECT * FROM ${source}`];
 
   if (isMysql(engine)) {
     return [`CREATE TABLE ${copy} LIKE ${source}`, `INSERT INTO ${copy} SELECT * FROM ${source}`];
@@ -104,6 +156,10 @@ export function triggerDefinitionSql(schema: string, name: string, engine = "pos
     ].join("\n");
   }
 
+  if (isSqlite(engine)) {
+    return `SELECT sql AS definition FROM sqlite_master WHERE type = 'trigger' AND name = ${nameLiteral};`;
+  }
+
   if (isMysql(engine)) {
     return `SHOW CREATE TRIGGER ${quoteIdentifier(schema, engine)}.${quoteIdentifier(name, engine)};`;
   }
@@ -121,6 +177,10 @@ export function viewDefinitionSql(schema: string, name: string, engine = "postgr
   const qualifiedName = `${quoteIdentifier(schema, engine)}.${quoteIdentifier(name, engine)}`;
   const header = quoteLiteral(`CREATE OR REPLACE VIEW ${qualifiedName} AS`);
 
+  if (isSqlite(engine)) {
+    return `SELECT sql || ';' AS definition FROM sqlite_master WHERE type = 'view' AND name = ${quoteLiteral(name)};`;
+  }
+
   if (isMysql(engine)) {
     return [
       `SELECT CAST(CONCAT(${header}, CHAR(10), view_definition, ';') AS CHAR CHARACTER SET utf8mb4) AS definition`,
@@ -133,7 +193,7 @@ export function viewDefinitionSql(schema: string, name: string, engine = "postgr
 }
 
 export function formatSql(sql: string, engine = "postgresql"): string {
-  const dialect = isMysql(engine) ? mysql : postgresql;
+  const dialect = isMysql(engine) ? mysql : isSqlite(engine) ? sqlite : postgresql;
 
   try {
     return formatDialect(sql, { dialect, keywordCase: "upper" });

@@ -1,8 +1,10 @@
 mod cassandra;
 mod common;
+mod mongodb;
 mod mysql;
 mod postgres;
 mod relational;
+mod sqlite;
 
 use std::sync::Arc;
 
@@ -15,8 +17,10 @@ use crate::models::{
 };
 
 pub use cassandra::CassandraDriver;
+pub use mongodb::MongoDriver;
 pub use mysql::MySqlDriver;
 pub use postgres::PostgresDriver;
+pub use sqlite::SqliteDriver;
 
 #[async_trait]
 pub trait DatabaseDriver: Send + Sync {
@@ -61,9 +65,17 @@ pub trait DatabaseDriver: Send + Sync {
 const POSTGRES_ENGINE: &str = "postgresql";
 const MYSQL_ENGINE: &str = "mysql";
 const CASSANDRA_ENGINE: &str = "cassandra";
+const SQLITE_ENGINE: &str = "sqlite";
+const MONGODB_ENGINE: &str = "mongodb";
 
 pub fn ensure_supported(engine: &str) -> Result<(), AppError> {
-    let supported_engines = [POSTGRES_ENGINE, MYSQL_ENGINE, CASSANDRA_ENGINE];
+    let supported_engines = [
+        POSTGRES_ENGINE,
+        MYSQL_ENGINE,
+        CASSANDRA_ENGINE,
+        SQLITE_ENGINE,
+        MONGODB_ENGINE,
+    ];
     let is_supported = supported_engines.contains(&engine);
 
     if is_supported {
@@ -71,26 +83,22 @@ pub fn ensure_supported(engine: &str) -> Result<(), AppError> {
     }
 
     Err(AppError::InvalidInput(format!(
-        "O driver de {engine} ainda não está disponível. Por enquanto só PostgreSQL, MySQL e Cassandra conectam."
+        "O driver de {engine} ainda não está disponível. Por enquanto conectam PostgreSQL, MySQL, Cassandra, SQLite e MongoDB."
     )))
+}
+
+pub fn is_file_based(engine: &str) -> bool {
+    engine == SQLITE_ENGINE
 }
 
 pub async fn connect(params: &ConnectionParams) -> Result<Arc<dyn DatabaseDriver>, AppError> {
     ensure_supported(&params.engine)?;
-    let is_mysql = params.engine == MYSQL_ENGINE;
 
-    if is_mysql {
-        let driver = MySqlDriver::connect(params).await?;
-        return Ok(Arc::new(driver));
+    match params.engine.as_str() {
+        MYSQL_ENGINE => Ok(Arc::new(MySqlDriver::connect(params).await?)),
+        CASSANDRA_ENGINE => Ok(Arc::new(CassandraDriver::connect(params).await?)),
+        SQLITE_ENGINE => Ok(Arc::new(SqliteDriver::connect(params).await?)),
+        MONGODB_ENGINE => Ok(Arc::new(MongoDriver::connect(params).await?)),
+        _ => Ok(Arc::new(PostgresDriver::connect(params).await?)),
     }
-
-    let is_cassandra = params.engine == CASSANDRA_ENGINE;
-
-    if is_cassandra {
-        let driver = CassandraDriver::connect(params).await?;
-        return Ok(Arc::new(driver));
-    }
-
-    let driver = PostgresDriver::connect(params).await?;
-    Ok(Arc::new(driver))
 }

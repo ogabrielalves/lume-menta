@@ -9,10 +9,14 @@ import { useSqlContext } from "@/hooks/useSqlContext";
 import { useTranslation } from "@/hooks/useTranslation";
 import { downloadTextFile, toCsv } from "@/utils/export";
 import {
+  dropTableSql,
   duplicateTableSql,
   formatSql,
   isCassandra,
-  quoteIdentifier,
+  isMongo,
+  renameTableSql,
+  selectTopSql,
+  truncateTableSql,
   viewDefinitionSql,
 } from "@/utils/sql";
 import type { TableMenuAction } from "./tableMenu";
@@ -37,10 +41,6 @@ export function useTableActions(
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const [isActing, setIsActing] = useState(false);
 
-  function qualifiedName(table: string): string {
-    return `${quoteIdentifier(schema, engine)}.${quoteIdentifier(table, engine)}`;
-  }
-
   function runStatement(sql: string) {
     return queryService.executeQuery(sessionId, crypto.randomUUID(), sql);
   }
@@ -63,7 +63,7 @@ export function useTableActions(
   }
 
   async function openViewDefinition(view: string) {
-    if (isCassandra(engine)) {
+    if (isCassandra(engine) || isMongo(engine)) {
       openQuery(await schemaService.getTableDdl(sessionId, schema, view));
       return;
     }
@@ -114,7 +114,7 @@ export function useTableActions(
         case "createView":
           return await openViewDefinition(table);
         case "selectTop":
-          return openQuery(`SELECT *\nFROM ${qualifiedName(table)}\nLIMIT 100;`);
+          return openQuery(selectTopSql(schema, table, engine));
         case "duplicate":
           return await duplicateTable(table);
         case "rename":
@@ -131,22 +131,20 @@ export function useTableActions(
     const { kind, table } = action;
 
     if (kind === "rename") {
-      await runStatement(
-        `ALTER TABLE ${qualifiedName(table)} RENAME TO ${quoteIdentifier(newName, engine)}`,
-      );
+      await runStatement(renameTableSql(schema, table, newName, engine));
       renameTable(table, newName);
       notifications.success(
         t("tableActions.renamed"),
         t("tableActions.renamedMessage", { table, newName }),
       );
     } else if (kind === "truncate") {
-      await runStatement(`TRUNCATE TABLE ${qualifiedName(table)}`);
+      await runStatement(truncateTableSql(schema, table, engine));
       notifications.success(
         t("tableActions.truncated"),
         t("tableActions.truncatedMessage", { table }),
       );
     } else {
-      await runStatement(`DROP TABLE ${qualifiedName(table)}`);
+      await runStatement(dropTableSql(schema, table, engine));
       removeTable(table);
       notifications.success(t("tableActions.dropped"), t("tableActions.droppedMessage", { table }));
     }

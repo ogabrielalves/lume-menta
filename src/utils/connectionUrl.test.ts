@@ -50,6 +50,21 @@ describe("parseConnectionUrl", () => {
 
   it("rejects invalid and unsupported urls", () => {
     expect(() => parseConnectionUrl("isso nao e url")).toThrow("URL inválida");
-    expect(() => parseConnectionUrl("mongodb://u:p@host/db")).toThrow("mysql://");
+    expect(() => parseConnectionUrl("oracle://u:p@host/db")).toThrow("mysql://");
+  });
+});
+
+describe("mongodb urls", () => {
+  it("parses mongodb urls with the default port", () => {
+    const parsed = parseConnectionUrl("mongodb://admin:s3cret@localhost/shop");
+
+    expect(parsed).toMatchObject({
+      engine: "mongodb",
+      host: "localhost",
+      port: 27017,
+      user: "admin",
+      password: "s3cret",
+      database: "shop",
+    });
   });
 });
