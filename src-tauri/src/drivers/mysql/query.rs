@@ -18,7 +18,7 @@ pub async fn execute(pool: &MySqlPool, sql: &str, limit: usize) -> Result<QueryR
     let is_command = !is_row_returning(sql);
 
     if is_command {
-        let done = sqlx::query(sql).execute(pool).await?;
+        let done = sqlx::raw_sql(sql).execute(pool).await?;
         return Ok(affected_result(done.rows_affected(), start));
     }
 
