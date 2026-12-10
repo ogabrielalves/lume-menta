@@ -278,15 +278,23 @@ export function WorkspacePage() {
       searchValue={filter}
       onSearchChange={setFilter}
       headerAction={
-        hasHiddenTables ? (
-          <button
-            type="button"
-            onClick={() => setHiddenTables(new Set())}
-            className="ml-auto border-0 bg-transparent text-xs text-muted underline"
-          >
-            {hiddenLabel}
-          </button>
-        ) : null
+        <>
+          {hasHiddenTables && (
+            <button
+              type="button"
+              onClick={() => setHiddenTables(new Set())}
+              className="border-0 bg-transparent text-xs text-muted underline"
+            >
+              {hiddenLabel}
+            </button>
+          )}
+          <IconButton
+            icon="refresh"
+            label={t("workspace.refreshTables")}
+            tone="muted"
+            onClick={reload}
+          />
+        </>
       }
     >
       {renderTableList()}
@@ -375,13 +383,10 @@ export function WorkspacePage() {
       highlightedNavs={isSavedOpen ? ["saved"] : []}
       onNavigate={onNavigate}
       topBarActions={
-        <>
-          <IconButton icon="refresh" label={t("workspace.refreshTables")} onClick={reload} />
-          <Button variant="primary" onClick={() => openQuery()}>
-            <Icon name="code" />
-            {t("workspace.newQuery")}
-          </Button>
-        </>
+        <Button variant="primary" onClick={() => openQuery()}>
+          <Icon name="code" />
+          {t("workspace.newQuery")}
+        </Button>
       }
     >
       <div className="flex min-h-0 flex-1">
