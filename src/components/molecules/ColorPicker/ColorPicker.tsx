@@ -20,7 +20,7 @@ export function ColorPicker({ label, colors, value, onChange }: ColorPickerProps
             aria-label={color.label}
             aria-pressed={isSelected}
             onClick={() => onChange(color.value)}
-            className="flex size-[42px] items-center justify-center rounded-full border-0 bg-transparent"
+            className="flex size-[38px] items-center justify-center rounded-full border-0 bg-transparent"
           >
             <span
               className={`size-7 rounded-full outline-2 outline-offset-[3px] ${

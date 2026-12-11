@@ -87,7 +87,6 @@ export function ConnectionTypePage() {
       eyebrow={t("engineType.step")}
       title={t("engineType.title")}
       description={t("engineType.description")}
-      step={{ current: 1, total: 2 }}
       onClose={handleCancel}
       footer={
         <>

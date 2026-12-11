@@ -39,6 +39,11 @@ export type ConnectionFormValues = {
   clientKeyPath: string;
 };
 
+export type SetConnectionValue = <Key extends keyof ConnectionFormValues>(
+  key: Key,
+  value: ConnectionFormValues[Key],
+) => void;
+
 function buildInitialValues(
   engine: DatabaseEngine,
   editing: SavedConnection | null,

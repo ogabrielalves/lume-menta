@@ -1,5 +1,6 @@
 import { Button } from "@/components/atoms/Button";
 import { Input } from "@/components/atoms/Input";
+import { PasswordInput } from "@/components/molecules/PasswordInput";
 import { Icon } from "@/components/particles/Icon";
 import * as fileService from "@/services/fileService";
 import { FormField } from "@/components/molecules/FormField";
@@ -35,8 +36,8 @@ export function SshFields({ values, setValue, hasStoredSecret }: SshFieldsProps)
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap gap-4">
-        <div className="min-w-56 flex-[1_1_16rem]">
+      <div className="grid grid-cols-[minmax(0,1fr)_110px] gap-3.5">
+        <div className="min-w-0">
           <FormField label={t("ssh.host")} htmlFor="ssh-host">
             <Input
               variant="form"
@@ -49,7 +50,7 @@ export function SshFields({ values, setValue, hasStoredSecret }: SshFieldsProps)
             />
           </FormField>
         </div>
-        <div className="w-[110px]">
+        <div className="min-w-0">
           <FormField label={t("connectionForm.port")} htmlFor="ssh-port">
             <Input
               variant="form"
@@ -63,8 +64,8 @@ export function SshFields({ values, setValue, hasStoredSecret }: SshFieldsProps)
         </div>
       </div>
 
-      <div className="flex flex-wrap items-end gap-4">
-        <div className="min-w-56 flex-[1_1_16rem]">
+      <div className="flex flex-wrap items-end gap-3.5">
+        <div className="min-w-28 flex-1">
           <FormField label={t("ssh.user")} htmlFor="ssh-user">
             <Input
               variant="form"
@@ -105,14 +106,11 @@ export function SshFields({ values, setValue, hasStoredSecret }: SshFieldsProps)
       )}
 
       <FormField label={secretLabel} htmlFor="ssh-secret" isOptional={isKeyAuth}>
-        <Input
-          variant="form"
+        <PasswordInput
           id="ssh-secret"
-          type="password"
-          autoComplete="off"
           placeholder={secretPlaceholder}
           value={values.sshSecret}
-          onChange={(event) => setValue("sshSecret", event.target.value)}
+          onChange={(secret) => setValue("sshSecret", secret)}
         />
       </FormField>
     </div>

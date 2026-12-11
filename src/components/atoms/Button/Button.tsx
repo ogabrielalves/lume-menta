@@ -2,7 +2,7 @@ import type { ButtonHTMLAttributes } from "react";
 import { cx } from "@/utils/classNames";
 import { Spinner } from "../Spinner";
 
-export type ButtonVariant = "primary" | "secondary" | "danger" | "dangerOutline";
+export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "dangerOutline";
 export type ButtonSize = "md" | "lg";
 
 export type ButtonProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, "className"> & {
@@ -21,6 +21,7 @@ const VARIANT_CLASSES: Record<ButtonVariant, string> = {
     "border-0 bg-accent px-4 font-semibold text-accent-ink shadow-glow enabled:hover:bg-accent-hover",
   secondary:
     "border border-line-strong bg-chip px-4 text-fg enabled:hover:border-line-hover enabled:hover:bg-hover",
+  ghost: "border-0 bg-transparent px-2.5 text-muted enabled:hover:bg-hover enabled:hover:text-fg",
   danger: "border-0 bg-danger-solid px-4 font-semibold text-danger-ink enabled:hover:opacity-90",
   dangerOutline:
     "border border-line-strong bg-chip px-4 text-danger enabled:hover:border-danger-line enabled:hover:bg-danger-soft",
