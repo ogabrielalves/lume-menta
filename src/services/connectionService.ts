@@ -42,6 +42,10 @@ export function openSavedConnection(id: string): Promise<ConnectedSession> {
   return invokeCommand("open_saved_connection", { id });
 }
 
+export function selectDatabase(sessionId: string, database: string): Promise<void> {
+  return invokeCommand("select_database", { sessionId, database });
+}
+
 export function closeConnection(sessionId: string): Promise<void> {
   return invokeCommand("close_connection", { sessionId });
 }

@@ -6,23 +6,149 @@ use crate::models::{FilterOperator, KeyValue, ObjectKind, SshSettings};
 const SCHEMA: &str = "lumedb";
 
 async fn connect_to_test_server() -> Option<MySqlDriver> {
+    let params = test_server_params()?;
+
+    Some(MySqlDriver::connect(&params).await.unwrap())
+}
+
+fn test_server_params() -> Option<ConnectionParams> {
+    let port = std::env::var("LUME_MYSQL_TEST_PORT")
+        .ok()
+        .and_then(|value| value.parse().ok())
+        .unwrap_or(3307);
     let password = std::env::var("LUME_MYSQL_TEST_PASSWORD").ok()?;
-    let params = ConnectionParams {
+
+    Some(ConnectionParams {
         engine: "mysql".to_string(),
         ssh: SshSettings::default(),
         cassandra: Default::default(),
         ssh_secret: String::new(),
         host: "127.0.0.1".to_string(),
-        port: 3307,
+        port,
         user: "root".to_string(),
         password,
         database: SCHEMA.to_string(),
         is_ssl_enabled: false,
         should_reject_unauthorized: false,
         is_read_only: false,
-    };
+    })
+}
 
-    Some(MySqlDriver::connect(&params).await.unwrap())
+#[tokio::test]
+async fn works_with_any_supported_server_version() {
+    let Some(params) = test_server_params() else {
+        return;
+    };
+    let driver = MySqlDriver::connect(&params).await.unwrap();
+
+    for sql in [
+        "drop table if exists compat_items",
+        "drop table if exists compat_groups",
+        "create table compat_groups (id int primary key) engine=innodb",
+        "create table compat_items (id int primary key auto_increment, name varchar(80) not null, \
+         price decimal(8,2), created_at datetime, group_id int, \
+         foreign key (group_id) references compat_groups (id)) engine=innodb",
+        "insert into compat_groups values (1)",
+        "insert into compat_items values (1, 'Ana', 12.50, '2020-01-02 03:04:05', 1)",
+    ] {
+        driver.execute_query(sql, 100).await.unwrap();
+    }
+
+    let result = driver
+        .execute_query("select * from compat_items", 100)
+        .await
+        .unwrap();
+    assert_eq!(result.rows[0][1], json!("Ana"));
+    assert_eq!(result.rows[0][2], json!("12.50"));
+
+    assert!(driver.server_version().await.unwrap().starts_with("MySQL "));
+    assert!(driver.database_size().await.unwrap() > 0);
+    assert!(!driver.list_objects(SCHEMA).await.unwrap().is_empty());
+
+    let page = driver
+        .fetch_table_rows(SCHEMA, "compat_items", None, None, 10, 0)
+        .await
+        .unwrap();
+    assert_eq!(page.rows.len(), 1);
+    assert_eq!(
+        driver
+            .count_rows(SCHEMA, "compat_items", None)
+            .await
+            .unwrap(),
+        1
+    );
+
+    let structure = driver.describe_table(SCHEMA, "compat_items").await.unwrap();
+    assert_eq!(structure.columns.len(), 5);
+    assert_eq!(structure.relations.len(), 1);
+    driver.get_table_ddl(SCHEMA, "compat_items").await.unwrap();
+    driver.get_diagram(SCHEMA, "compat_items").await.unwrap();
+
+    let key = vec![KeyValue {
+        column: "id".to_string(),
+        value: "1".to_string(),
+    }];
+    let change = RowChange {
+        key: key.clone(),
+        column: "name".to_string(),
+        value: Some("Bruno".to_string()),
+    };
+    driver
+        .apply_changes(SCHEMA, "compat_items", &[change], &[])
+        .await
+        .unwrap();
+
+    let read_only = MySqlDriver::connect(&ConnectionParams {
+        is_read_only: true,
+        ..params
+    })
+    .await;
+    let version = driver.server_version().await.unwrap();
+    let is_without_read_only = version.starts_with("MySQL 5.5");
+
+    if is_without_read_only {
+        let error = read_only.err().unwrap().to_string();
+        assert!(error.contains("somente leitura"));
+    } else {
+        let write = read_only
+            .unwrap()
+            .execute_query("delete from compat_items", 100)
+            .await;
+        assert!(write.is_err());
+    }
+
+    let without_database = MySqlDriver::connect(&ConnectionParams {
+        database: String::new(),
+        ..test_server_params().unwrap()
+    })
+    .await
+    .unwrap();
+    let databases = without_database
+        .execute_query(
+            "select cast(schema_name as char) from information_schema.schemata",
+            100,
+        )
+        .await
+        .unwrap();
+    assert!(databases.rows.iter().any(|row| row[0] == json!(SCHEMA)));
+    without_database.select_database(SCHEMA).await.unwrap();
+
+    for _ in 0..10 {
+        without_database
+            .execute_query("select * from compat_items", 100)
+            .await
+            .unwrap();
+    }
+
+    assert!(without_database
+        .select_database("missing_database")
+        .await
+        .is_err());
+
+    driver
+        .delete_rows(SCHEMA, "compat_items", &[RowKey { key }])
+        .await
+        .unwrap();
 }
 
 #[tokio::test]

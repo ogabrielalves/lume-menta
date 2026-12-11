@@ -60,6 +60,11 @@ pub trait DatabaseDriver: Send + Sync {
         rows: &[RowKey],
     ) -> Result<u64, AppError>;
     async fn close(&self);
+    async fn select_database(&self, _database: &str) -> Result<(), AppError> {
+        Err(AppError::InvalidInput(
+            "Esta conexão não permite trocar de banco.".to_string(),
+        ))
+    }
 }
 
 const POSTGRES_ENGINE: &str = "postgresql";

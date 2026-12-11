@@ -1,3 +1,4 @@
+import { executeQuery } from "./queryService";
 import type { Diagram } from "@/types/generated/Diagram";
 import type { QueryResult } from "@/types/generated/QueryResult";
 import type { RowChange } from "@/types/generated/RowChange";
@@ -8,6 +9,15 @@ import type { TableFilter } from "@/types/generated/TableFilter";
 import type { TableSort } from "@/types/generated/TableSort";
 import type { TableStructure } from "@/types/generated/TableStructure";
 import { invokeCommand } from "./tauri";
+
+const LIST_DATABASES_SQL =
+  "select cast(schema_name as char) from information_schema.schemata order by schema_name";
+
+export async function listDatabases(sessionId: string): Promise<string[]> {
+  const result = await executeQuery(sessionId, crypto.randomUUID(), LIST_DATABASES_SQL);
+
+  return result.rows.map((row) => String(row[0]));
+}
 
 export function listObjects(sessionId: string, schema: string): Promise<SchemaObject[]> {
   return invokeCommand("list_objects", { sessionId, schema });

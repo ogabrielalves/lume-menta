@@ -4,8 +4,10 @@ import { getDefaultSchema } from "@/utils/sql";
 
 export function useSqlContext() {
   const connection = useSessionStore((state) => state.session?.connection);
+  const selectedDatabase = useSessionStore((state) => state.selectedDatabase);
   const engine = connection?.engine ?? DEFAULT_ENGINE;
-  const schema = getDefaultSchema(engine, connection?.database ?? "");
+  const database = connection?.database || selectedDatabase;
+  const schema = getDefaultSchema(engine, database);
 
-  return { engine, schema };
+  return { engine, schema, database };
 }

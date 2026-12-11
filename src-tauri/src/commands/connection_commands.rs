@@ -64,3 +64,12 @@ pub async fn close_connection(
     connection_service::close_connection(&state, &session_id).await;
     Ok(())
 }
+
+#[tauri::command]
+pub async fn select_database(
+    state: State<'_, AppState>,
+    session_id: String,
+    database: String,
+) -> Result<(), AppError> {
+    connection_service::select_database(&state, &session_id, &database).await
+}

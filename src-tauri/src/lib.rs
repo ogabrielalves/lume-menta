@@ -33,6 +33,7 @@ pub fn run() {
             connection_commands::open_connection,
             connection_commands::open_saved_connection,
             connection_commands::close_connection,
+            connection_commands::select_database,
             query_commands::execute_query,
             query_commands::cancel_query,
             schema_commands::list_objects,

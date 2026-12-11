@@ -24,6 +24,7 @@ type TabState = {
   setTableView: (id: string, view: TableView) => void;
   renameTable: (from: string, to: string) => void;
   removeTable: (table: string) => void;
+  closeTableTabs: () => void;
   setTableDirty: (table: string, isDirty: boolean) => void;
   restoreQueries: (connectionId: string) => void;
 };
@@ -138,6 +139,18 @@ export const useTabStore = create<TabState>()((set, get) => ({
     set({
       tabs: remaining,
       activeTabId: isActiveStillOpen ? activeTabId : (remaining[0]?.id ?? null),
+    });
+  },
+
+  closeTableTabs: () => {
+    const { tabs, activeTabId } = get();
+    const remaining = tabs.filter((tab) => tab.kind === "query");
+    const isActiveStillOpen = remaining.some((tab) => tab.id === activeTabId);
+
+    set({
+      tabs: remaining,
+      activeTabId: isActiveStillOpen ? activeTabId : (remaining[0]?.id ?? null),
+      pendingTableFilter: null,
     });
   },
 

@@ -8,12 +8,16 @@ export type Session = {
 
 type SessionState = {
   session: Session | null;
+  selectedDatabase: string;
+  selectDatabase: (database: string) => void;
   startSession: (session: Session) => void;
   endSession: () => void;
 };
 
 export const useSessionStore = create<SessionState>()((set) => ({
   session: null,
-  startSession: (session) => set({ session }),
-  endSession: () => set({ session: null }),
+  selectedDatabase: "",
+  selectDatabase: (selectedDatabase) => set({ selectedDatabase }),
+  startSession: (session) => set({ session, selectedDatabase: "" }),
+  endSession: () => set({ session: null, selectedDatabase: "" }),
 }));

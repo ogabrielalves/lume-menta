@@ -20,7 +20,7 @@ import type { ConnectionParams } from "@/types/generated/ConnectionParams";
 import type { SavedConnection } from "@/types/generated/SavedConnection";
 import { CONNECTION_COLORS } from "@/utils/constants";
 import { getEngineInfo } from "@/utils/engines";
-import { isCassandra } from "@/utils/sql";
+import { isCassandra, isMysql } from "@/utils/sql";
 import type { DatabaseEngine } from "@/utils/engines";
 import { Icon } from "@/components/particles/Icon";
 import { DatabaseIcon } from "@/components/particles/DatabaseIcon";
@@ -64,7 +64,8 @@ function Section({ icon, title, children }: SectionProps) {
 function buildConnectionString(engine: string, values: ConnectionFormValues): string {
   const hasUser = values.user.length > 0;
   const credentials = hasUser ? `${values.user}:•••@` : "";
-  const database = values.database.length > 0 ? `/${values.database}` : "";
+  const hasDatabase = values.database.length > 0 && !values.shouldShowAllDatabases;
+  const database = hasDatabase ? `/${values.database}` : "";
 
   return `${engine}://${credentials}${values.host}:${values.port}${database}`;
 }
@@ -309,10 +310,19 @@ export function ConnectionFormPage({ engine, editing, prefill }: ConnectionFormP
                       isMono
                       autoComplete="off"
                       placeholder={t("connectionForm.databasePlaceholder")}
-                      value={values.database}
+                      disabled={values.shouldShowAllDatabases}
+                      value={values.shouldShowAllDatabases ? "" : values.database}
                       onChange={(event) => setValue("database", event.target.value)}
                     />
                   </FormField>
+                  {isMysql(engine) && (
+                    <Checkbox
+                      isChecked={values.shouldShowAllDatabases}
+                      onChange={(isChecked) => setValue("shouldShowAllDatabases", isChecked)}
+                    >
+                      {t("connectionForm.showAllDatabases")}
+                    </Checkbox>
+                  )}
                 </>
               )}
             </Section>

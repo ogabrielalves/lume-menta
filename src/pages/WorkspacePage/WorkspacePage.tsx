@@ -24,10 +24,12 @@ import { useSessionStore } from "@/stores/sessionStore";
 import { useTabStore } from "@/stores/tabStore";
 import { cx } from "@/utils/classNames";
 import { useSqlContext } from "@/hooks/useSqlContext";
-import { functionDefinitionSql, triggerDefinitionSql } from "@/utils/sql";
+import { functionDefinitionSql, isMysql, triggerDefinitionSql } from "@/utils/sql";
+import { getErrorMessage } from "@/services/tauri";
 import type { SchemaObject } from "@/types/generated/SchemaObject";
 import type { SavedQuery } from "@/utils/savedQueriesStorage";
 import type { QueryTab } from "@/types/workspace";
+import { DatabasePicker } from "./DatabasePicker";
 import { QueryView } from "./QueryView";
 import type { ContextMenuEntry } from "@/components/organisms/ContextMenu";
 import { QueryNameModal } from "./QueryNameModal";
@@ -73,7 +75,9 @@ export function WorkspacePage() {
     markQuerySaved,
     renameSavedQueryTabs,
     setTableView,
+    closeTableTabs,
   } = useTabStore();
+  const selectDatabase = useSessionStore((state) => state.selectDatabase);
   const savedQueries = useSavedQueryStore((state) => state.queries);
   const saveQuery = useSavedQueryStore((state) => state.save);
   const removeSavedQuery = useSavedQueryStore((state) => state.remove);
@@ -89,7 +93,7 @@ export function WorkspacePage() {
   const [savedFilter, setSavedFilter] = useState("");
 
   const sessionId = session?.id ?? "";
-  const { schema, engine } = useSqlContext();
+  const { schema, engine, database } = useSqlContext();
   const { objects, error, isLoading, reload } = useWorkspaceTables(sessionId);
   const actions = useTableActions(sessionId, reload, (table) =>
     setHiddenTables((previous) => new Set(previous).add(table)),
@@ -125,7 +129,9 @@ export function WorkspacePage() {
   }
 
   const { connection } = session;
-  const connectionLabel = `${connection.name} · ${connection.database}`;
+  const connectionLabel = `${connection.name} · ${database}`;
+  const canPickDatabase = isMysql(engine) && connection.database === "";
+  const shouldChooseDatabase = canPickDatabase && database === "";
   const hasTabs = tabs.length > 0;
   const hasHiddenTables = hiddenTables.size > 0;
   const hasNoTables = objects.length === 0;
@@ -147,6 +153,25 @@ export function WorkspacePage() {
     endSession();
     goTo({ name: "connections" });
     await connectionService.closeConnection(sessionToClose).catch(() => undefined);
+  }
+
+  async function handleSelectDatabase(name: string) {
+    const hasUnsavedRows = dirtyTables.length > 0;
+
+    if (hasUnsavedRows) {
+      notifications.warning(t("workspace.unsavedRows"), t("workspace.unsavedRowsHint"));
+      return;
+    }
+
+    try {
+      await connectionService.selectDatabase(sessionId, name);
+      closeTableTabs();
+      setHiddenTables(new Set());
+      setFilter("");
+      selectDatabase(name);
+    } catch (caught) {
+      notifications.error(t("workspace.databaseFailed"), getErrorMessage(caught));
+    }
   }
 
   function isQueryUnsaved(tab: QueryTab) {
@@ -233,6 +258,9 @@ export function WorkspacePage() {
         </div>
       );
     if (error) return <ErrorMessage message={error} />;
+    if (shouldChooseDatabase) {
+      return <p className="px-2.5 py-2 text-sm text-muted">{t("workspace.chooseDatabaseHint")}</p>;
+    }
     if (hasNoTables) {
       return (
         <p className="px-2.5 py-2 text-sm text-muted">{t("workspace.noTables", { schema })}</p>
@@ -272,6 +300,15 @@ export function WorkspacePage() {
   const tablesSidebar = (
     <Sidebar
       footer={sidebarFooter}
+      toolbar={
+        canPickDatabase ? (
+          <DatabasePicker
+            sessionId={sessionId}
+            value={database}
+            onSelect={(name) => void handleSelectDatabase(name)}
+          />
+        ) : null
+      }
       title={t("workspace.tablesTitle", { schema })}
       count={objects.length}
       searchLabel={t("workspace.filterTables")}

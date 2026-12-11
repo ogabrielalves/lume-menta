@@ -8,6 +8,7 @@ import type { SshSettings } from "@/types/generated/SshSettings";
 import { DEFAULT_CONNECTION_COLOR } from "@/utils/constants";
 import { DEFAULT_SSH_PORT, getEngineInfo } from "@/utils/engines";
 import type { DatabaseEngine } from "@/utils/engines";
+import { isMysql } from "@/utils/sql";
 import type { SshAuthMethod } from "@/types/generated/SshAuthMethod";
 
 export type ConnectionFormValues = {
@@ -16,6 +17,7 @@ export type ConnectionFormValues = {
   user: string;
   password: string;
   database: string;
+  shouldShowAllDatabases: boolean;
   isSslEnabled: boolean;
   shouldRejectUnauthorized: boolean;
   name: string;
@@ -48,6 +50,7 @@ function buildInitialValues(
     user: prefill?.user ?? editing?.user ?? "",
     password: prefill?.password ?? "",
     database: prefill?.database ?? editing?.database ?? "",
+    shouldShowAllDatabases: isMysql(engine) && !prefill?.database && editing?.database === "",
     isSslEnabled: prefill?.isSslEnabled ?? editing?.isSslEnabled ?? false,
     shouldRejectUnauthorized:
       prefill?.shouldRejectUnauthorized ?? editing?.shouldRejectUnauthorized ?? true,
@@ -140,7 +143,7 @@ export function useConnectionForm(
       port: Number(values.port) || getEngineInfo(engine).defaultPort,
       user: values.user.trim(),
       password: values.password,
-      database: values.database.trim(),
+      database: values.shouldShowAllDatabases ? "" : values.database.trim(),
       isSslEnabled: values.isSslEnabled,
       shouldRejectUnauthorized: values.shouldRejectUnauthorized,
       isReadOnly: values.isReadOnly,

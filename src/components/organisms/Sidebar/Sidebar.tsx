@@ -9,6 +9,7 @@ export type SidebarProps = {
   searchValue: string;
   onSearchChange: (value: string) => void;
   headerAction?: ReactNode;
+  toolbar?: ReactNode;
   footer?: ReactNode;
   children: ReactNode;
 };
@@ -20,12 +21,14 @@ export function Sidebar({
   searchValue,
   onSearchChange,
   headerAction,
+  toolbar,
   footer,
   children,
 }: SidebarProps) {
   return (
     <aside className="flex min-h-0 w-[280px] shrink-0 animate-fade-in flex-col border-r border-line bg-panel">
       <div className="flex flex-col gap-3 px-4 pt-4 pb-2">
+        {toolbar}
         <SearchInput label={searchLabel} value={searchValue} onChange={onSearchChange} />
         <div className="flex items-center gap-2 px-1 pt-1.5">
           <h2 className="min-w-0 flex-1 truncate font-mono text-2xs font-medium tracking-caps text-dim uppercase">

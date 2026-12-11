@@ -21,13 +21,18 @@ const QUOTE: Quote = Quote('`');
 
 pub struct MySqlDriver {
     pool: MySqlPool,
+    selected_database: connection::SelectedDatabase,
 }
 
 impl MySqlDriver {
     pub async fn connect(params: &ConnectionParams) -> Result<Self, AppError> {
-        let pool = connection::open_pool(params).await?;
+        let selected_database = connection::SelectedDatabase::default();
+        let pool = connection::open_pool(params, &selected_database).await?;
 
-        Ok(Self { pool })
+        Ok(Self {
+            pool,
+            selected_database,
+        })
     }
 }
 
@@ -99,6 +104,14 @@ impl DatabaseDriver for MySqlDriver {
         rows: &[RowKey],
     ) -> Result<u64, AppError> {
         mutations::delete_rows(&self.pool, schema, table, rows).await
+    }
+
+    async fn select_database(&self, database: &str) -> Result<(), AppError> {
+        let mut pooled = self.pool.acquire().await?;
+        connection::switch_database(&mut pooled, database).await?;
+        *self.selected_database.write().await = database.to_string();
+
+        Ok(())
     }
 
     async fn close(&self) {

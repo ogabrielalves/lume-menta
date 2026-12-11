@@ -236,6 +236,18 @@ pub async fn open_saved_connection(
     })
 }
 
+pub async fn select_database(
+    state: &AppState,
+    session_id: &str,
+    database: &str,
+) -> Result<(), AppError> {
+    state
+        .driver(session_id)
+        .await?
+        .select_database(database)
+        .await
+}
+
 pub async fn close_connection(state: &AppState, session_id: &str) {
     let driver = state.remove_session(session_id).await;
 
