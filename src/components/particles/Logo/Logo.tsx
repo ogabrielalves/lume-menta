@@ -7,17 +7,17 @@ export function Logo({ size }: LogoProps) {
     <svg
       width={size}
       height={size}
-      viewBox="0 0 128 128"
+      viewBox="0 0 24 24"
       fill="none"
+      stroke="currentColor"
+      strokeWidth={1.9}
+      strokeLinecap="round"
+      strokeLinejoin="round"
       aria-hidden="true"
-      className="block shrink-0"
+      className="block shrink-0 text-accent"
     >
-      <path d="M34 94C32 56 58 30 98 30C100 70 76 96 34 94Z" fill="var(--color-accent)" />
-      <path d="M44 84C56 68 68 56 84 44" stroke="var(--color-panel)" strokeWidth="7" />
-      <path
-        d="M36 24L39.5 32.5L48 36L39.5 39.5L36 48L32.5 39.5L24 36L32.5 32.5Z"
-        fill="var(--color-accent)"
-      />
+      <path d="M5 19C5 9 11 4 20 4c0 9-5 15-15 15z" />
+      <path d="M5 19l9-9" />
     </svg>
   );
 }

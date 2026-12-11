@@ -33,7 +33,7 @@ export function Pagination({
         disabled={!hasPrevious || isDisabled}
         aria-label={t("pagination.previousPage")}
       >
-        <Icon name="back" size="sm" />
+        <Icon name="arrowLeft" size="sm" />
         {t("pagination.previous")}
       </Button>
       <span

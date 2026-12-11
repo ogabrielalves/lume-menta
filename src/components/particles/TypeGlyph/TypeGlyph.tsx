@@ -30,8 +30,8 @@ export function TypeGlyph({ kind }: TypeGlyphProps) {
       fill="none"
       stroke="currentColor"
       strokeWidth={1.4}
-      strokeLinecap="butt"
-      strokeLinejoin="miter"
+      strokeLinecap="round"
+      strokeLinejoin="round"
       aria-hidden="true"
     >
       {GLYPH_PATHS[kind]}

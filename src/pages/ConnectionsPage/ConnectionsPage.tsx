@@ -175,7 +175,7 @@ export function ConnectionsPage() {
       label: t("stats.savedConnections"),
       value: String(connections.length).padStart(2, "0"),
       hint: activeSession ? t("stats.oneActive") : t("stats.noneActive"),
-      icon: "connection",
+      icon: "database",
       tone: "sky",
       isHintHighlighted: activeSession !== null,
     },

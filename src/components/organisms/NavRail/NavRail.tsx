@@ -41,7 +41,7 @@ function NavRailButton({ item }: NavRailButtonProps) {
       {isActive && (
         <span className="absolute top-2.5 -left-2.5 h-6 w-[3px] rounded-[2px] bg-accent-strong" />
       )}
-      <Icon name={item.icon} size="lg" />
+      <Icon name={item.icon} size="lg" strokeWidth={1.6} />
     </button>
   );
 }

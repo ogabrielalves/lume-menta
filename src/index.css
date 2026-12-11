@@ -38,6 +38,7 @@
   --color-violet: #c79bff;
   --color-orange: #ff9a5c;
   --color-magenta: #f27ad8;
+  --color-star: #ffffff;
   --color-danger: #ff8e8e;
   --color-danger-solid: #ff6b6b;
   --color-danger-ink: #2a0606;
@@ -96,10 +97,12 @@
   @keyframes twinkle {
     0%,
     100% {
-      opacity: 0.2;
+      opacity: 0.1;
+      transform: scale(0.7);
     }
     50% {
       opacity: 1;
+      transform: scale(1.2);
     }
   }
   @keyframes spin {
