@@ -191,7 +191,11 @@ export function DataTable({
     overscan: OVERSCAN_ROWS,
   });
   const isColumnSelection = selection?.mode === "columns";
-  const focusRow = isColumnSelection ? null : (selection?.focus.row ?? null);
+  const isEveryRowSelected =
+    selection?.mode === "rows" &&
+    Math.abs(selection.focus.row - selection.anchor.row) === rows.length - 1;
+  const shouldKeepScroll = isColumnSelection || isEveryRowSelected;
+  const focusRow = shouldKeepScroll ? null : (selection?.focus.row ?? null);
 
   useEffect(() => {
     const hasFocusRow = focusRow !== null;
@@ -262,6 +266,20 @@ export function DataTable({
 
     dragRef.current = { mode, anchorRow: row, anchorColumn: column };
     onSelectionChange({ mode, anchor: { row, column }, focus: { row, column } });
+  }
+
+  function handleSelectAll(event: MouseEvent<HTMLElement>) {
+    const isPrimaryButton = event.button === 0;
+    const hasRows = rows.length > 0;
+    const shouldSelectAll = isPrimaryButton && hasRows;
+
+    if (!shouldSelectAll) return;
+
+    onSelectionChange({
+      mode: "rows",
+      anchor: { row: 0, column: 0 },
+      focus: { row: rows.length - 1, column: 0 },
+    });
   }
 
   function handleMouseEnter(row: number, column: number) {
@@ -371,7 +389,10 @@ export function DataTable({
         >
           <div
             role="columnheader"
-            className="pr-3 text-right font-mono leading-10 font-medium text-dim"
+            aria-label={t("dataTable.selectAll")}
+            title={t("dataTable.selectAll")}
+            onMouseDown={handleSelectAll}
+            className="cursor-pointer pr-3 text-right font-mono leading-10 font-medium text-dim hover:bg-hover hover:text-fg"
           >
             #
           </div>

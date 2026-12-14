@@ -72,6 +72,7 @@ export const en: Record<MessageKey, string> = {
   "contextMenu.close": "Close menu",
   "tab.close": "Close {title}",
   "tab.dirty": "Unapplied changes",
+  "dataTable.selectAll": "Select all rows",
   "dataTable.columnHint": "Click to select · double-click to fit width",
   "dataTable.sortBy": "Sort by {column}",
   "dataTable.editHint": "Double-click to edit",

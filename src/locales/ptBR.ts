@@ -70,6 +70,7 @@ export const ptBR = {
   "contextMenu.close": "Fechar menu",
   "tab.close": "Fechar {title}",
   "tab.dirty": "Alterações não aplicadas",
+  "dataTable.selectAll": "Selecionar todas as linhas",
   "dataTable.columnHint": "Clique para selecionar · dois cliques para ajustar a largura",
   "dataTable.sortBy": "Ordenar por {column}",
   "dataTable.editHint": "Dê dois cliques para editar",
