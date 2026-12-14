@@ -3,6 +3,7 @@ import { useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { findCompletions } from "@/utils/autocomplete";
 import type { Completion, CompletionMatch } from "@/utils/autocomplete";
+import { EMPTY_HISTORY, recordChange, redo, undo } from "@/utils/textHistory";
 import { HighlightedSql } from "../../molecules/HighlightedSql";
 import { SuggestionList } from "../../molecules/SuggestionList";
 
@@ -44,14 +45,32 @@ export function SqlEditor({
 }: SqlEditorProps) {
   const { t } = useTranslation();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const historyRef = useRef(EMPTY_HISTORY);
   const lineCount = Math.max(MIN_LINE_COUNT, value.split("\n").length);
 
   const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
 
+  function commitChange(next: string) {
+    historyRef.current = recordChange(historyRef.current, value, next, Date.now());
+    onChange(next);
+  }
+
+  function restoreFromHistory(element: HTMLTextAreaElement, isRedo: boolean) {
+    const travel = isRedo ? redo : undo;
+    const step = travel(historyRef.current, value);
+
+    if (!step) return;
+
+    historyRef.current = step.history;
+    setSuggestion(null);
+    onChange(step.value);
+    requestAnimationFrame(() => element.setSelectionRange(step.caret, step.caret));
+  }
+
   function handleChange(element: HTMLTextAreaElement) {
     const caret = element.selectionStart;
     const match = findCompletions(element.value, caret, completions);
-    onChange(element.value);
+    commitChange(element.value);
     setSuggestion(
       match ? { ...match, activeIndex: 0, ...getCaretPoint(element, match.start) } : null,
     );
@@ -64,7 +83,9 @@ export function SqlEditor({
 
     const { insertText } = suggestion.items[index];
     const caret = suggestion.start + insertText.length;
-    onChange(value.slice(0, suggestion.start) + insertText + value.slice(element.selectionStart));
+    commitChange(
+      value.slice(0, suggestion.start) + insertText + value.slice(element.selectionStart),
+    );
     setSuggestion(null);
     requestAnimationFrame(() => element.setSelectionRange(caret, caret));
   }
@@ -111,6 +132,18 @@ export function SqlEditor({
     const isIndentKey = event.key === "Tab";
     const isSaveShortcut = event.key.toLowerCase() === "s" && (event.ctrlKey || event.metaKey);
 
+    const key = event.key.toLowerCase();
+    const hasHistoryModifier = (event.ctrlKey || event.metaKey) && !event.altKey;
+    const isUndoShortcut = hasHistoryModifier && key === "z" && !event.shiftKey;
+    const isRedoShortcut = hasHistoryModifier && (key === "y" || (key === "z" && event.shiftKey));
+    const isHistoryShortcut = isUndoShortcut || isRedoShortcut;
+
+    if (isHistoryShortcut) {
+      event.preventDefault();
+      restoreFromHistory(event.currentTarget, isRedoShortcut);
+      return;
+    }
+
     if (isRunShortcut) {
       event.preventDefault();
       onRun();
@@ -127,7 +160,7 @@ export function SqlEditor({
       event.preventDefault();
       const element = event.currentTarget;
       const { selectionStart, selectionEnd } = element;
-      onChange(value.slice(0, selectionStart) + INDENT + value.slice(selectionEnd));
+      commitChange(value.slice(0, selectionStart) + INDENT + value.slice(selectionEnd));
       requestAnimationFrame(() => {
         element.setSelectionRange(selectionStart + INDENT.length, selectionStart + INDENT.length);
       });
